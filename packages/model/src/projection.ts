@@ -40,6 +40,12 @@ const MIN_CELL = 9;
 export interface ProjectionOptions {
   /** Bars per row. Only for a test that wants a narrower grid; the default is the printed one. */
   barsPerRow?: number;
+  /**
+   * Only these bars (inclusive), for an agent reading a passage rather than the whole chart (SIB2-295). The
+   * addresses stay the real ones (`bar9.n2` is still bar 9), the header says which bars follow, and the pickup
+   * shows when the range starts at bar 1 or earlier. Slur/hairpin/ottava lines and the legend stay whole.
+   */
+  bars?: { first: number; last: number };
 }
 
 export function projectScore(score: Score, options: ProjectionOptions = {}): string {
@@ -91,18 +97,24 @@ export function projectScore(score: Score, options: ProjectionOptions = {}): str
   const structured = isStructured(score);
   lines.push(...(structured ? structureLines(score) : []));
 
+  const range = options.bars;
+  if (range !== undefined) {
+    const total = score.bars.filter((bar) => bar.number !== 0).length;
+    lines.push(`  showing bars ${range.first}-${range.last} of ${total}`, '');
+  }
+  const inRange = (bar: { number: number }): boolean => range === undefined || (bar.number >= range.first && bar.number <= range.last);
   const pickup = barViews(score).find((bar) => bar.number === 0);
-  if (pickup !== undefined) {
+  if (pickup !== undefined && (range === undefined || range.first <= 1)) {
     // A pickup sits outside the four-bar grid, the same way it does on the page (ADR-0015).
     lines.push(...rowFor([pickup], score, 'pickup'));
   }
 
-  const grid = barViews(score).filter((bar) => bar.number !== 0);
+  const grid = barViews(score).filter((bar) => bar.number !== 0 && inRange(bar));
   for (let at = 0; at < grid.length; at += perRow) {
     lines.push(...rowFor(grid.slice(at, at + perRow), score));
   }
 
-  if (grid.length === 0 && pickup === undefined) lines.push('  (no bars)');
+  if (grid.length === 0 && (pickup === undefined || range !== undefined)) lines.push('  (no bars)');
 
   lines.push(...otherVoiceLines(score));
 
