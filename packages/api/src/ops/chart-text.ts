@@ -108,15 +108,7 @@ export function parseChartText(text: string, fallbackId: string): Operation[] {
       chords = previous;
     }
     previous = chords;
-    chords.forEach((token, index) => {
-      const split = /^(.+?)@(\d+(?:\.\d+)?)$/.exec(token);
-      const symbol = split === null ? token : split[1]!;
-      const beat = split === null ? 1 + (index * time.beats) / chords.length : Number(split[2]);
-      if (!Number.isInteger(beat * 2) || beat < 1 || beat >= time.beats + 1) {
-        fail(bar.line, `chord ${JSON.stringify(symbol)} would land on beat ${beat}, which is not on a beat or half beat of a ${time.beats}-beat bar; give it a beat, like ${symbol}@${Math.min(time.beats, Math.max(1, Math.round(beat)))}`);
-      }
-      operations.push({ type: 'chord.set', target: `bar${number}.beat${beat}`, payload: { text: symbol } });
-    });
+    operations.push(...chordOperations(number, chords, time.beats, (message) => fail(bar.line, message)));
     if (bar.start || bar.end !== undefined) {
       operations.push({
         type: 'barline.set',
@@ -157,4 +149,45 @@ function timeOf(spec: string): { beats: number; beatValue: NoteValue } {
   const match = /^(\d+)\/(\d+)$/.exec(spec.trim());
   if (match === null) throw new OperationError({ kind: 'validation', detail: `chart text: ${JSON.stringify(spec)} is not a time signature; write 4/4` });
   return { beats: Number(match[1]), beatValue: Number(match[2]) as NoteValue };
+}
+
+/**
+ * One bar's chord tokens as `chord.set` operations: spread evenly over the bar unless a token carries `@beat`.
+ * Shared by the chart text and `sbscore chord fill` (SIB2-296), so the two cannot disagree about placement.
+ */
+export function chordOperations(
+  bar: number,
+  tokens: readonly string[],
+  beats: number,
+  fail: (message: string) => never,
+): Operation[] {
+  return tokens.map((token, index) => {
+    const split = /^(.+?)@(\d+(?:\.\d+)?)$/.exec(token);
+    const symbol = split === null ? token : split[1]!;
+    const beat = split === null ? 1 + (index * beats) / tokens.length : Number(split[2]);
+    if (!Number.isInteger(beat * 2) || beat < 1 || beat >= beats + 1) {
+      return fail(
+        `chord ${JSON.stringify(symbol)} would land on beat ${beat}, which is not on a beat or half beat of a ${beats}-beat bar; give it a beat, like ${symbol}@${Math.min(beats, Math.max(1, Math.round(beat)))}`,
+      );
+    }
+    return { type: 'chord.set', target: `bar${bar}.beat${beat}`, payload: { text: symbol } } as Operation;
+  });
+}
+
+/**
+ * `chord fill`: a pattern of bars (`Cm7 | Fm7 | Dm7b5 G7`) cycled over bars `first`..`last`, as chord operations.
+ */
+export function fillChordOperations(first: number, last: number, pattern: string, beats: number): Operation[] {
+  const fail = (message: string): never => {
+    throw new OperationError({ kind: 'validation', detail: `chord fill: ${message}` });
+  };
+  const cells = pattern.split('|').map((cell) => cell.trim().split(/\s+/).filter((token) => token !== ''));
+  if (cells.length === 0 || cells.every((cell) => cell.length === 0)) fail('the pattern is empty; write bars separated by |, like "Cm7 | Fm7 | Dm7b5 G7"');
+  if (!(first >= 1) || last < first) fail(`the bars ${first}-${last} are not a range`);
+  const operations: Operation[] = [];
+  for (let bar = first; bar <= last; bar += 1) {
+    const cell = cells[(bar - first) % cells.length]!;
+    operations.push(...chordOperations(bar, cell, beats, fail));
+  }
+  return operations;
 }
