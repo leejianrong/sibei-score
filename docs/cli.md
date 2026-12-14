@@ -59,6 +59,26 @@ pnpm sbscore list
 | `--bars 5-8` | On `show`: print only those bars (real addresses kept). |
 | `--dry-run` | On any verb that edits a chart: check the edit and print what it would change (and bars that would not fill the meter) without writing. The version is unchanged. |
 
+## A whole chart from text
+
+`sbscore new --from-text FILE` (or `-` for stdin) creates a chart from plain text in one call, and the MCP
+`create_score` tool takes the same text as `chartText`:
+
+```
+title: Blue Bossa
+key: Cm
+time: 4/4
+
+[A Head]
+|: Cm7 | Cm7 | Fm7 | Fm7 |
+| Dm7b5 G7 | Cm7 | Cm7 G7@4 | Cm7 :|
+[B]
+| % | % | Dm7b5 | G7 |]
+```
+
+Chords spread evenly over a bar unless one carries `@beat`; `%` repeats the previous bar; `|:` `:|` `||` `|]`
+are repeat, double and final barlines; `[A Name]` starts a section; `//` starts a comment. A refusal names the line.
+
 ## Addresses (ADR-0007)
 
 Anything you edit inside a chart is named one of three ways:
