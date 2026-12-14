@@ -12,7 +12,7 @@ import type {
   ScoreCreatePayload,
   SectionSetPayload,
 } from '@sibei/api';
-import { OperationError, parseChartText } from '@sibei/api';
+import { OperationError, fillChordOperations, parseChartText } from '@sibei/api';
 import { allOf, optionalNumber, parseDuration, parseFlags, required, requiredPositional } from './args.js';
 import type { Flags } from './args.js';
 import { auth } from './auth.js';
@@ -131,6 +131,7 @@ const USAGE = `sbscore — a jazz lead sheet, from the command line
   sbscore rest rm  <id> <address>
   sbscore chord set <id> <address> --text F#m7b5 [--spell]
   sbscore chord rm  <id> <address>
+  sbscore chord fill <id> 5-8 --pattern "Cm7 | Fm7 | Dm7b5 G7"   a pattern of bars cycled over a range
   sbscore text set <id> <address> --text '(unis.)' [--until bar8]   a text direction above the staff; --until adds a dashed line to bar 8's end
   sbscore text rm  <id> <address|annotation-id>
   sbscore transpose <id> --to Eb           change the concert key (ADR-0016)
@@ -1284,6 +1285,19 @@ async function rest(flags: Flags, client: Client, io: Io, json: boolean): Promis
  */
 async function chord(flags: Flags, client: Client, io: Io, json: boolean): Promise<ExitCode> {
   const sub = flags.positional[1] ?? '';
+  if (sub === 'fill') {
+    // `chord fill <id> 5-8 --pattern "Cm7 | Fm7 | Dm7b5 G7"` (SIB2-296): a pattern of bars cycled over a range, one batch.
+    const id = requiredPositional(flags, 2, 'a score id', 'chord fill');
+    const range = barRange(requiredPositional(flags, 3, 'a bar range like 5-8', 'chord fill'));
+    const record = await client.read(id);
+    try {
+      const operations = fillChordOperations(range!.first, range!.last, required(flags, 'pattern', 'chord fill'), record.score.meta.time.beats);
+      return submit(flags, client, io, json, id, operations);
+    } catch (error) {
+      if (error instanceof OperationError) throw new CliError(EXIT.validation, 'validation', error.message);
+      throw error;
+    }
+  }
   const id = requiredPositional(flags, 2, 'a score id', `chord ${sub}`);
   const target = requiredPositional(flags, 3, 'an address', `chord ${sub}`);
 
@@ -1295,7 +1309,7 @@ async function chord(flags: Flags, client: Client, io: Io, json: boolean): Promi
   if (sub === 'rm') {
     return submit(flags, client, io, json, id, [{ type: 'chord.rm', target } as Operation]);
   }
-  throw new CliError(EXIT.usage, 'usage', 'chord takes set or rm');
+  throw new CliError(EXIT.usage, 'usage', 'chord takes set, rm or fill');
 }
 
 /**

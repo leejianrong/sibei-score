@@ -81,6 +81,9 @@ are repeat, double and final barlines; `[A Name]` starts a section; `//` starts 
 
 `sbscore lint <id> [--strict]` (and the MCP `lint_score` tool) lists authoring problems with an address each: a bar with no chord in a chart that has them, a repeat that never closes, a missing final barline. It is advice; `check` is the one for review flags.
 
+Once a chart exists, `sbscore chord fill <id> 5-8 --pattern "Cm7 | Fm7 | Dm7b5 G7"` cycles a pattern of bars over a
+bar range in one batch (one undo takes it all back), with the same placement rules.
+
 ## Addresses (ADR-0007)
 
 Anything you edit inside a chart is named one of three ways:
