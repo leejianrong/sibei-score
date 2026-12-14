@@ -744,6 +744,12 @@ export interface Batch {
    * across the wire.
    */
   expectedVersion?: number;
+  /**
+   * Check the batch without writing it (SIB2-293): fold it over the current document, run every cap, and
+   * answer what would change, committing nothing. Only for a batch on an existing score; the version is
+   * still checked, so a dry run on a stale read fails the way the real write would.
+   */
+  dryRun?: boolean;
 }
 
 /**

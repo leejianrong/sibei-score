@@ -1,3 +1,4 @@
+import { reviewSummary } from '@sibei/model';
 import type { Id, Score } from '@sibei/model';
 import { rejectUnknownFields } from './fields.js';
 import { applyOperation, replay, resolveLog } from './apply.js';
@@ -72,6 +73,13 @@ export interface ApplyResult {
   changed: Id[];
   /** The operations as logged: normalised, sequenced by the store. */
   applied: readonly Operation[];
+  /**
+   * Present (true) only on a dry run (SIB2-293): nothing was written, `version` is the score's current
+   * version, and `invalidBars` lists the bars that would not fill the meter after the batch (ADR-0013
+   * stores and flags such bars; it never refuses them, so the dry run reports them).
+   */
+  dryRun?: true;
+  invalidBars?: number[];
 }
 
 /**
@@ -139,6 +147,13 @@ export function createApplier(
       // A field the applier would silently ignore is refused on a new write; replay never asks (fields.ts).
       for (const [index, operation] of batch.operations.entries()) {
         rejectUnknownFields(operation, batch.operations.length > 1 ? index : undefined);
+      }
+
+      if (batch.dryRun === true && isCreateBatch(batch)) {
+        throw new OperationError({
+          kind: 'validation',
+          detail: 'a dry run checks an edit to an existing score; a create has nothing to compare against',
+        });
       }
 
       if (isCreateBatch(batch)) {
@@ -448,6 +463,17 @@ async function mutate(
     throw new OperationError({ kind: 'validation', detail: 'the batch produced no score' });
   }
   checkAfterFold(caps, current.score, score);
+
+  if (batch.dryRun === true) {
+    return {
+      scoreId,
+      version: current.version,
+      changed,
+      applied,
+      dryRun: true,
+      invalidBars: reviewSummary(score).invalidBars,
+    };
+  }
 
   const outcome = await store.commit(owner, scoreId, current.version, score, stamp(applied, now));
   if (!outcome.ok) {

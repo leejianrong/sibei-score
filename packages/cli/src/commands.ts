@@ -1821,11 +1821,17 @@ async function submit(
 ): Promise<ExitCode> {
   const pinned = optionalNumber(flags, 'if-version');
   const expected = pinned ?? (await client.read(id)).version;
-  const result = await client.apply(id, operations, expected);
+  const dryRun = flags.switches.has('dry-run');
+  const result = await client.apply(id, operations, expected, dryRun ? { dryRun } : undefined);
+  const changed = result.changed.join(' ') || '(nothing)';
+  const bad = result.invalidBars ?? [];
   io.out(
     json
       ? JSON.stringify(result)
-      : `version ${result.version}  changed ${result.changed.join(' ') || '(nothing)'}`,
+      : dryRun
+        ? `dry run: nothing written, still version ${result.version}  would change ${changed}` +
+          (bad.length > 0 ? `  bars not filling the meter: ${bad.join(' ')}` : '')
+        : `version ${result.version}  changed ${changed}`,
   );
   return EXIT.ok;
 }
