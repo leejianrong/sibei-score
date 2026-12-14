@@ -440,6 +440,13 @@ describe('meta.set', () => {
 });
 
 describe('unknown operations', () => {
+  it('suggest the nearest real operations, and the family when nothing is near (SIB2-292)', () => {
+    const run = (type: string) => () => applyOperation(create(), { type } as unknown as Operation);
+    expect(run('note.ad')).toThrow(/Did you mean note\.add/);
+    expect(run('note.zzzzzzzzzzzzzz')).toThrow(/Operations in that family: .*note\.add/);
+    expect(run('qqqqqqqqqqqqqqqq')).toThrow(/The operations are: .*note\.add/);
+  });
+
   it('are refused by name, because an op arriving over HTTP is not well-typed', () => {
     expect(() =>
       applyOperation(create(), { type: 'note.transmogrify' } as unknown as Operation),
