@@ -1,7 +1,7 @@
 import { readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, extname, resolve } from 'node:path';
 import type { Readable } from 'node:stream';
-import { DYNAMICS, NAV_KINDS, SYLLABICS, clipProblem, copyRange, displayTitle, flaggedObjects, parsePitch, pitchToMidi, projectScore } from '@sibei/model';
+import { DYNAMICS, NAV_KINDS, lintScore, SYLLABICS, clipProblem, copyRange, displayTitle, flaggedObjects, parsePitch, pitchToMidi, projectScore } from '@sibei/model';
 import type { KeySignature, NavKind, Syllabic, NoteValue, TimeSignature } from '@sibei/model';
 import type {
   BarlineSetPayload,
@@ -86,6 +86,7 @@ const USAGE = `sbscore — a jazz lead sheet, from the command line
                                          tenor-sax-bb, flute, violin, cello, guitar, voice, lead-sheet (repeat the flag)
   sbscore list
   sbscore open <id>                        the full document, as JSON
+  sbscore lint <id> [--strict]             authoring problems: empty bars, unclosed repeats, no final barline
   sbscore show <id> [--bars 5-8]           the text projection (only those bars with --bars)
   sbscore check <id> [--strict]            list every flagged object with its address and reasons (--strict: exit 2 if any)
   sbscore export <id> [--pdf|--musicxml|--svg] [-o PATH] [--paper a4|letter] [--font normal|jazz]
@@ -323,6 +324,8 @@ async function dispatch(flags: Flags, options: RunOptions, json: boolean): Promi
       return show(flags, client, io, json);
     case 'check':
       return check(flags, client, io, json);
+    case 'lint':
+      return lint(flags, client, io, json);
     case 'export':
       return exportScore(flags, client, io, json, options.cwd ?? process.cwd());
     case 'rm':
@@ -508,6 +511,17 @@ async function show(flags: Flags, client: Client, io: Io, json: boolean): Promis
  * reasons, so an agent need not scan `show` for `!`. Exit 0 whatever is found, unless `--strict`,
  * which exits 2 (the chart is not clean) when anything is flagged. It lists; it fixes nothing.
  */
+/** `sbscore lint <id> [--strict]` (SIB2-297): authoring problems with an address each; advice, never a refusal. */
+async function lint(flags: Flags, client: Client, io: Io, json: boolean): Promise<ExitCode> {
+  const id = requiredPositional(flags, 1, 'a score id', 'lint');
+  const record = await client.read(id);
+  const findings = lintScore(record.score);
+  if (json) io.out(JSON.stringify({ version: record.version, findings }));
+  else if (findings.length === 0) io.out('nothing to lint');
+  else for (const finding of findings) io.out(`${finding.address}  ${finding.rule}  ${finding.message}`);
+  return findings.length > 0 && flags.switches.has('strict') ? EXIT.validation : EXIT.ok;
+}
+
 async function check(flags: Flags, client: Client, io: Io, json: boolean): Promise<ExitCode> {
   const id = requiredPositional(flags, 1, 'a score id', 'check');
   const record = await client.read(id);
