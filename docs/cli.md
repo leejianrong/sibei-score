@@ -79,6 +79,9 @@ time: 4/4
 Chords spread evenly over a bar unless one carries `@beat`; `%` repeats the previous bar; `|:` `:|` `||` `|]`
 are repeat, double and final barlines; `[A Name]` starts a section; `//` starts a comment. A refusal names the line.
 
+Once a chart exists, `sbscore chord fill <id> 5-8 --pattern "Cm7 | Fm7 | Dm7b5 G7"` cycles a pattern of bars over a
+bar range in one batch (one undo takes it all back), with the same placement rules.
+
 ## Addresses (ADR-0007)
 
 Anything you edit inside a chart is named one of three ways:
