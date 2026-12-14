@@ -1,5 +1,6 @@
 import type { AddressFailure } from '@sibei/model';
 import { formatAddressFailure } from '@sibei/model';
+import { CONTROL_OPERATION_TYPES, OPERATION_TYPES } from './operations.js';
 
 /**
  * Why an operation was refused.
@@ -64,7 +65,7 @@ function body(failure: OperationFailure): string {
     case 'validation':
       return failure.detail;
     case 'unknown-operation':
-      return `no such operation: ${JSON.stringify(failure.type)}`;
+      return `no such operation: ${JSON.stringify(failure.type)}${operationHint(failure.type)}`;
     case 'bad-target':
       return `${failure.type} ${failure.detail}`;
     case 'conflict-exists':
@@ -84,4 +85,35 @@ function body(failure: OperationFailure): string {
     case 'bad-first-operation':
       return failure.detail;
   }
+}
+
+/**
+ * What an agent can do about an unknown verb: the closest real ones (SIB2-292). A typo is the common case,
+ * so the nearest names come first; when nothing is near, the whole family prefix (`note.`) or the full set
+ * is named so the next call can be right.
+ */
+function operationHint(type: string): string {
+  const known: readonly string[] = [...OPERATION_TYPES, ...CONTROL_OPERATION_TYPES];
+  const near = known
+    .map((name) => ({ name, d: editDistance(type, name) }))
+    .filter(({ d }) => d <= Math.max(3, Math.floor(type.length / 3)))
+    .sort((a, b) => a.d - b.d || a.name.localeCompare(b.name))
+    .slice(0, 3)
+    .map(({ name }) => name);
+  if (near.length > 0) return `. Did you mean ${near.join(', ')}?`;
+  const family = known.filter((name) => name.split('.')[0] === type.split('.')[0]);
+  if (family.length > 0) return `. Operations in that family: ${family.join(', ')}.`;
+  return `. The operations are: ${known.join(', ')}.`;
+}
+
+function editDistance(a: string, b: string): number {
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const row = [i];
+    for (let j = 1; j <= b.length; j++) {
+      row[j] = Math.min(prev[j]! + 1, row[j - 1]! + 1, prev[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+    prev = row;
+  }
+  return prev[b.length]!;
 }
