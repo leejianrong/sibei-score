@@ -12,6 +12,7 @@ import type {
   ScoreCreatePayload,
   SectionSetPayload,
 } from '@sibei/api';
+import { OperationError, parseChartText } from '@sibei/api';
 import { allOf, optionalNumber, parseDuration, parseFlags, required, requiredPositional } from './args.js';
 import type { Flags } from './args.js';
 import { auth } from './auth.js';
@@ -79,6 +80,7 @@ const USAGE = `sbscore — a jazz lead sheet, from the command line
                hosted mode — GitHub sign-in, one library per user — is on only when --public-url,
                --github-client-id and SBSCORE_GITHUB_CLIENT_SECRET are all set; none set means local)
   sbscore new [--title T] [--composer C] [--key K] [--time 4/4]
+  sbscore new --from-text FILE|-           a whole lead sheet from text (header lines, then bars between | marks)
               [--bars N] [--pickup] [--id ID]
               [--instrument PRESET]...   start from instruments, top to bottom: piano, bass, drums, trumpet-bb, alto-sax-eb,
                                          tenor-sax-bb, flute, violin, cello, guitar, voice, lead-sheet (repeat the flag)
@@ -311,7 +313,7 @@ async function dispatch(flags: Flags, options: RunOptions, json: boolean): Promi
       // stdout is the protocol, so nothing else may write to it: diagnostics go to stderr (`io.err`).
       return mcp(client, { input: options.mcpInput ?? process.stdin, write: io.out, log: io.err });
     case 'new':
-      return create(flags, client, io, json);
+      return create(flags, client, io, json, options.cwd ?? process.cwd());
     case 'list':
       return list(client, io, json);
     case 'open':
@@ -410,7 +412,7 @@ async function dispatch(flags: Flags, options: RunOptions, json: boolean): Promi
 // The library
 // ---------------------------------------------------------------------------
 
-async function create(flags: Flags, client: Client, io: Io, json: boolean): Promise<ExitCode> {
+async function create(flags: Flags, client: Client, io: Io, json: boolean, cwd: string): Promise<ExitCode> {
   const payload: ScoreCreatePayload = {
     id: flags.options.get('id') ?? `score-${stamp()}`,
   };
@@ -430,7 +432,24 @@ async function create(flags: Flags, client: Client, io: Io, json: boolean): Prom
   const instruments = allOf(flags, 'instrument');
   if (instruments.length > 0) payload.instruments = instruments;
 
-  const result = await client.create([{ type: 'score.create', payload }]);
+  const fromText = flags.options.get('from-text');
+  let operations: Operation[] = [{ type: 'score.create', payload }];
+  if (fromText !== undefined) {
+    // A whole lead sheet from a file (or `-` for stdin), parsed into one create batch (SIB2-294). `--id` still names it.
+    let source: string;
+    try {
+      source = fromText === '-' ? await readAllStdin() : readFileSync(resolve(cwd, fromText), 'utf8');
+    } catch {
+      throw new CliError(EXIT.usage, 'usage', `cannot read ${fromText}`);
+    }
+    try {
+      operations = parseChartText(source, payload.id);
+    } catch (error) {
+      if (error instanceof OperationError) throw new CliError(EXIT.validation, 'validation', error.message);
+      throw error;
+    }
+  }
+  const result = await client.create(operations);
   io.out(json ? JSON.stringify(result) : `${result.scoreId}  version ${result.version}`);
   return EXIT.ok;
 }
