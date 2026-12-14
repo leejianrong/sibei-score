@@ -56,6 +56,7 @@ pnpm sbscore list
 | `--url <base>` / `SBSCORE_URL` | The API base URL. Defaults to `http://127.0.0.1:4321` (the `pnpm serve` default). A trailing slash is ignored. |
 | `--json` | Machine-readable JSON on stdout instead of the human text. On every verb. |
 | `--if-version N` | Optimistic concurrency on any verb that writes — see [Concurrency](#concurrency). |
+| `--dry-run` | On any verb that edits a chart: check the edit and print what it would change (and bars that would not fill the meter) without writing. The version is unchanged. |
 
 ## Addresses (ADR-0007)
 

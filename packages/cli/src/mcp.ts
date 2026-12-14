@@ -52,7 +52,8 @@ export function clientBackend(client: Client): McpBackend {
     list: () => carried(() => client.list()),
     read: (id) => carried(() => client.read(id)),
     create: (operations) => carried(() => client.create(operations as Operation[])),
-    apply: (id, operations, expectedVersion) => carried(() => client.apply(id, operations as Operation[], expectedVersion)),
+    apply: (id, operations, expectedVersion, options) =>
+      carried(() => client.apply(id, operations as Operation[], expectedVersion, options)),
     undo: (id, expectedVersion) => carried(() => client.undo(id, expectedVersion)),
     redo: (id, expectedVersion) => carried(() => client.redo(id, expectedVersion)),
     exportScore: (id, choices) =>
