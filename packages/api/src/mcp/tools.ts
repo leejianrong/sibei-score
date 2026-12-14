@@ -1,6 +1,8 @@
 import { projectScore } from '@sibei/model';
 import type { Score } from '@sibei/model';
 import { EXPORT_FONTS, EXPORT_FORMATS, EXPORT_INSTRUMENTS, EXPORT_PAPERS } from '../export/export.js';
+import { parseChartText } from '../ops/chart-text.js';
+import { OperationError } from '../ops/errors.js';
 import { OPERATION_TYPES } from '../ops/operations.js';
 
 /**
@@ -199,11 +201,30 @@ export const MCP_TOOLS: readonly McpTool[] = [
     description:
       'Create a chart. `operations` is a batch whose first operation is `score.create`, e.g. ' +
       '{ "type": "score.create", "payload": { "id": "autumn-leaves", "title": "Autumn Leaves", "barCount": 32 } }, ' +
-      'optionally followed by more operations. Answers the new id and its version.',
-    inputSchema: { type: 'object', required: ['operations'], properties: { operations: OPERATIONS_SCHEMA }, additionalProperties: false },
+      'optionally followed by more operations. For a lead sheet, pass `chartText` instead: header lines then bars, ' +
+      'e.g. "title: Blue Bossa\\nkey: Cm\\n[A]\\n|: Cm7 | Fm7 | Dm7b5 G7 | Cm7 :|" (chords spread evenly over a bar, ' +
+      '`G7@4` pins a beat, `%` repeats the bar, `[A Name]` starts a section, `|:` `:|` `||` `|]` are barlines). ' +
+      'Answers the new id and its version.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        operations: OPERATIONS_SCHEMA,
+        chartText: { type: 'string', description: 'A whole lead sheet as text, instead of `operations`. Give `id` to name it.' },
+        id: { type: 'string', description: 'The new chart\'s id when using chartText (default: from the title).' },
+      },
+      additionalProperties: false,
+    },
     access: 'write',
     async run(backend, args) {
-      return json(await backend.create(operations(args)));
+      const chartText = text(args, 'chartText', false);
+      if (chartText === undefined) return json(await backend.create(operations(args)));
+      const id = text(args, 'id', false) ?? 'chart';
+      try {
+        return json(await backend.create(parseChartText(chartText, id)));
+      } catch (error) {
+        if (error instanceof OperationError) throw new McpToolError('validation', error.message);
+        throw error;
+      }
     },
   },
   {

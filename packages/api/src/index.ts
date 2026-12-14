@@ -108,6 +108,7 @@ export * from './ops/operations.js';
 export { OPERATION_EXAMPLES } from './ops/examples.js';
 export type { OperationExample } from './ops/examples.js';
 export { renderOperationGuide } from './ops/guide.js';
+export { parseChartText } from './ops/chart-text.js';
 export * from './ops/errors.js';
 export {
   applyOperation,
