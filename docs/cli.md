@@ -79,6 +79,8 @@ time: 4/4
 Chords spread evenly over a bar unless one carries `@beat`; `%` repeats the previous bar; `|:` `:|` `||` `|]`
 are repeat, double and final barlines; `[A Name]` starts a section; `//` starts a comment. A refusal names the line.
 
+`sbscore lint <id> [--strict]` (and the MCP `lint_score` tool) lists authoring problems with an address each: a bar with no chord in a chart that has them, a repeat that never closes, a missing final barline. It is advice; `check` is the one for review flags.
+
 ## Addresses (ADR-0007)
 
 Anything you edit inside a chart is named one of three ways:
