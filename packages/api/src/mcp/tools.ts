@@ -178,7 +178,14 @@ export const MCP_TOOLS: readonly McpTool[] = [
     inputSchema: {
       type: 'object',
       required: ['id'],
-      properties: { id: ID, format: { type: 'string', enum: ['projection', 'json'], default: 'projection' } },
+      properties: {
+        id: ID,
+        format: { type: 'string', enum: ['projection', 'json'], default: 'projection' },
+        bars: {
+          type: 'string',
+          description: 'Only these bars of the projection, e.g. "5-8" or "9". Addresses stay the real ones. Saves context on a long chart.',
+        },
+      },
       additionalProperties: false,
     },
     access: 'read',
@@ -187,7 +194,15 @@ export const MCP_TOOLS: readonly McpTool[] = [
       const format = text(args, 'format', false) ?? 'projection';
       if (format === 'json') return json(record);
       if (format !== 'projection') throw invalid('`format` must be "projection" or "json"');
-      const projection = projectScore(record.score);
+      const bars = text(args, 'bars', false);
+      const found = bars === undefined ? null : /^(\d+)(?:-(\d+))?$/.exec(bars);
+      if (bars !== undefined && (found === null || Number(found[2] ?? found[1]) < Number(found[1]))) {
+        throw invalid('`bars` must be a bar or a range like "5-8"');
+      }
+      const projection = projectScore(
+        record.score,
+        found === null ? {} : { bars: { first: Number(found[1]), last: Number(found[2] ?? found[1]) } },
+      );
       return {
         content: [{ type: 'text', text: `${projection}\n\nversion: ${record.version}` }],
         structuredContent: { version: record.version, updatedAt: record.updatedAt, projection },

@@ -84,7 +84,7 @@ const USAGE = `sbscore — a jazz lead sheet, from the command line
                                          tenor-sax-bb, flute, violin, cello, guitar, voice, lead-sheet (repeat the flag)
   sbscore list
   sbscore open <id>                        the full document, as JSON
-  sbscore show <id>                        the text projection
+  sbscore show <id> [--bars 5-8]           the text projection (only those bars with --bars)
   sbscore check <id> [--strict]            list every flagged object with its address and reasons (--strict: exit 2 if any)
   sbscore export <id> [--pdf|--musicxml|--svg] [-o PATH] [--paper a4|letter] [--font normal|jazz]
               [--page-numbers[=top-right|…]] [--page-number-format n|page|of] [--page-number-first yes|no]
@@ -461,10 +461,23 @@ async function open(flags: Flags, client: Client, io: Io): Promise<ExitCode> {
   return EXIT.ok;
 }
 
+/** `--bars 5-8` (or `5` for one bar): the passage `show` prints (SIB2-295). */
+function barRange(value: string | undefined): { first: number; last: number } | undefined {
+  if (value === undefined) return undefined;
+  const found = /^(\d+)(?:-(\d+))?$/.exec(value);
+  const first = found === null ? NaN : Number(found[1]);
+  const last = found === null ? NaN : Number(found[2] ?? found[1]);
+  if (!(first >= 0) || !(last >= first)) {
+    throw new CliError(EXIT.usage, 'usage', `--bars takes a bar or a range like 5-8, not ${JSON.stringify(value)}`);
+  }
+  return { first, last };
+}
+
 async function show(flags: Flags, client: Client, io: Io, json: boolean): Promise<ExitCode> {
   const id = requiredPositional(flags, 1, 'a score id', 'show');
   const record = await client.read(id);
-  const text = projectScore(record.score);
+  const range = barRange(flags.options.get('bars'));
+  const text = projectScore(record.score, range === undefined ? {} : { bars: range });
   io.out(json ? JSON.stringify({ version: record.version, projection: text }) : text);
   return EXIT.ok;
 }
