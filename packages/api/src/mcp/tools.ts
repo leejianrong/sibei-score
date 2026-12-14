@@ -61,7 +61,8 @@ export interface McpBackend {
   read(id: string): Promise<{ score: Score; version: number; updatedAt: string }>;
   /** Apply a create batch (its first operation is `score.create`). */
   create(operations: readonly unknown[]): Promise<unknown>;
-  apply(id: string, operations: readonly unknown[], expectedVersion: number): Promise<unknown>;
+  /** `dryRun` checks the batch and answers what would change without writing (SIB2-293). */
+  apply(id: string, operations: readonly unknown[], expectedVersion: number, options?: { dryRun?: boolean }): Promise<unknown>;
   undo(id: string, expectedVersion: number): Promise<unknown>;
   redo(id: string, expectedVersion: number): Promise<unknown>;
   exportScore(id: string, choices: ExportChoices): Promise<ExportedArtefact>;
@@ -214,12 +215,26 @@ export const MCP_TOOLS: readonly McpTool[] = [
     inputSchema: {
       type: 'object',
       required: ['id', 'expectedVersion', 'operations'],
-      properties: { id: ID, expectedVersion: EXPECTED, operations: OPERATIONS_SCHEMA },
+      properties: {
+        id: ID,
+        expectedVersion: EXPECTED,
+        operations: OPERATIONS_SCHEMA,
+        dryRun: {
+          type: 'boolean',
+          default: false,
+          description:
+            'When true, check the batch and answer what it would change (`changed`, `applied`, and `invalidBars`: ' +
+            'bars that would not fill the meter) without writing anything. Use it to test an uncertain batch.',
+        },
+      },
       additionalProperties: false,
     },
     access: 'write',
     async run(backend, args) {
-      return json(await backend.apply(text(args, 'id', true)!, operations(args), whole(args, 'expectedVersion')));
+      const dryRun = args.dryRun === true;
+      return json(
+        await backend.apply(text(args, 'id', true)!, operations(args), whole(args, 'expectedVersion'), dryRun ? { dryRun } : undefined),
+      );
     },
   },
   {
