@@ -1,7 +1,7 @@
 import { readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, extname, resolve } from 'node:path';
 import type { Readable } from 'node:stream';
-import { DYNAMICS, NAV_KINDS, SYLLABICS, clipProblem, copyRange, displayTitle, flaggedObjects, parsePitch, pitchToMidi, projectScore } from '@sibei/model';
+import { DYNAMICS, NAV_KINDS, lintScore, SYLLABICS, clipProblem, copyRange, displayTitle, flaggedObjects, parsePitch, pitchToMidi, projectScore } from '@sibei/model';
 import type { KeySignature, NavKind, Syllabic, NoteValue, TimeSignature } from '@sibei/model';
 import type {
   BarlineSetPayload,
@@ -12,7 +12,7 @@ import type {
   ScoreCreatePayload,
   SectionSetPayload,
 } from '@sibei/api';
-import { OperationError, parseChartText } from '@sibei/api';
+import { OperationError, fillChordOperations, parseChartText } from '@sibei/api';
 import { allOf, optionalNumber, parseDuration, parseFlags, required, requiredPositional } from './args.js';
 import type { Flags } from './args.js';
 import { auth } from './auth.js';
@@ -86,9 +86,10 @@ const USAGE = `sbscore — a jazz lead sheet, from the command line
                                          tenor-sax-bb, flute, violin, cello, guitar, voice, lead-sheet (repeat the flag)
   sbscore list
   sbscore open <id>                        the full document, as JSON
+  sbscore lint <id> [--strict]             authoring problems: empty bars, unclosed repeats, no final barline
   sbscore show <id> [--bars 5-8]           the text projection (only those bars with --bars)
   sbscore check <id> [--strict]            list every flagged object with its address and reasons (--strict: exit 2 if any)
-  sbscore export <id> [--pdf|--musicxml|--svg] [-o PATH] [--paper a4|letter] [--font normal|jazz]
+  sbscore export <id> [--pdf|--musicxml|--svg|--midi] [-o PATH] [--paper a4|letter] [--font normal|jazz]
               [--page-numbers[=top-right|…]] [--page-number-format n|page|of] [--page-number-first yes|no]
               [--blank-staves]   fill the rest of the last PDF page with empty staves
               [--written]   write each transposing part at its own written pitch (the print is concert by default)
@@ -130,6 +131,7 @@ const USAGE = `sbscore — a jazz lead sheet, from the command line
   sbscore rest rm  <id> <address>
   sbscore chord set <id> <address> --text F#m7b5 [--spell]
   sbscore chord rm  <id> <address>
+  sbscore chord fill <id> 5-8 --pattern "Cm7 | Fm7 | Dm7b5 G7"   a pattern of bars cycled over a range
   sbscore text set <id> <address> --text '(unis.)' [--until bar8]   a text direction above the staff; --until adds a dashed line to bar 8's end
   sbscore text rm  <id> <address|annotation-id>
   sbscore transpose <id> --to Eb           change the concert key (ADR-0016)
@@ -322,6 +324,8 @@ async function dispatch(flags: Flags, options: RunOptions, json: boolean): Promi
       return show(flags, client, io, json);
     case 'check':
       return check(flags, client, io, json);
+    case 'lint':
+      return lint(flags, client, io, json);
     case 'export':
       return exportScore(flags, client, io, json, options.cwd ?? process.cwd());
     case 'rm':
@@ -507,6 +511,17 @@ async function show(flags: Flags, client: Client, io: Io, json: boolean): Promis
  * reasons, so an agent need not scan `show` for `!`. Exit 0 whatever is found, unless `--strict`,
  * which exits 2 (the chart is not clean) when anything is flagged. It lists; it fixes nothing.
  */
+/** `sbscore lint <id> [--strict]` (SIB2-297): authoring problems with an address each; advice, never a refusal. */
+async function lint(flags: Flags, client: Client, io: Io, json: boolean): Promise<ExitCode> {
+  const id = requiredPositional(flags, 1, 'a score id', 'lint');
+  const record = await client.read(id);
+  const findings = lintScore(record.score);
+  if (json) io.out(JSON.stringify({ version: record.version, findings }));
+  else if (findings.length === 0) io.out('nothing to lint');
+  else for (const finding of findings) io.out(`${finding.address}  ${finding.rule}  ${finding.message}`);
+  return findings.length > 0 && flags.switches.has('strict') ? EXIT.validation : EXIT.ok;
+}
+
 async function check(flags: Flags, client: Client, io: Io, json: boolean): Promise<ExitCode> {
   const id = requiredPositional(flags, 1, 'a score id', 'check');
   const record = await client.read(id);
@@ -565,9 +580,9 @@ async function exportScore(
       'there is no --png: this build ships no rasteriser. Use --svg (the browser\'s own SVG, one file per page) and convert it, e.g. rsvg-convert -z 2 page.svg -o page.png',
     );
   }
-  const chosen = ['pdf', 'musicxml', 'svg'].filter((name) => flags.switches.has(name));
+  const chosen = ['pdf', 'musicxml', 'svg', 'midi'].filter((name) => flags.switches.has(name));
   if (chosen.length > 1) {
-    throw new CliError(EXIT.usage, 'usage', 'choose one of --pdf, --musicxml or --svg, not several');
+    throw new CliError(EXIT.usage, 'usage', 'choose one of --pdf, --musicxml, --svg or --midi, not several');
   }
   const format = chosen[0] ?? 'pdf';
   if (chosen.length === 1) query.format = format;
@@ -601,7 +616,7 @@ async function exportScore(
     out: flags.options.get('out'),
     // A name off a socket is a suggestion, never a path (`output.ts`).
     suggested: artefact.filename,
-    fallback: fallbackName(id, format),
+    fallback: fallbackName(id, format === 'midi' ? 'mid' : format),
     cwd,
     isDirectory,
   });
@@ -1270,6 +1285,19 @@ async function rest(flags: Flags, client: Client, io: Io, json: boolean): Promis
  */
 async function chord(flags: Flags, client: Client, io: Io, json: boolean): Promise<ExitCode> {
   const sub = flags.positional[1] ?? '';
+  if (sub === 'fill') {
+    // `chord fill <id> 5-8 --pattern "Cm7 | Fm7 | Dm7b5 G7"` (SIB2-296): a pattern of bars cycled over a range, one batch.
+    const id = requiredPositional(flags, 2, 'a score id', 'chord fill');
+    const range = barRange(requiredPositional(flags, 3, 'a bar range like 5-8', 'chord fill'));
+    const record = await client.read(id);
+    try {
+      const operations = fillChordOperations(range!.first, range!.last, required(flags, 'pattern', 'chord fill'), record.score.meta.time.beats);
+      return submit(flags, client, io, json, id, operations);
+    } catch (error) {
+      if (error instanceof OperationError) throw new CliError(EXIT.validation, 'validation', error.message);
+      throw error;
+    }
+  }
   const id = requiredPositional(flags, 2, 'a score id', `chord ${sub}`);
   const target = requiredPositional(flags, 3, 'an address', `chord ${sub}`);
 
@@ -1281,7 +1309,7 @@ async function chord(flags: Flags, client: Client, io: Io, json: boolean): Promi
   if (sub === 'rm') {
     return submit(flags, client, io, json, id, [{ type: 'chord.rm', target } as Operation]);
   }
-  throw new CliError(EXIT.usage, 'usage', 'chord takes set or rm');
+  throw new CliError(EXIT.usage, 'usage', 'chord takes set, rm or fill');
 }
 
 /**

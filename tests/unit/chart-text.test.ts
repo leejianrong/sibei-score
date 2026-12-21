@@ -55,3 +55,24 @@ describe('parseChartText (SIB2-294)', () => {
     expect(() => parseChartText('', 'x')).toThrow(/no bars/);
   });
 });
+
+describe('fillChordOperations (SIB2-296)', () => {
+  it('cycles a bar pattern over a range, spreading chords within a bar', async () => {
+    const { fillChordOperations } = await import('@sibei/api');
+    const ops = fillChordOperations(5, 8, 'Cm7 | Dm7b5 G7', 4);
+    expect(ops.map((op) => { const chord = op as { target: string; payload: { text: string } }; return `${chord.target}=${chord.payload.text}`; })).toEqual([
+      'bar5.beat1=Cm7',
+      'bar6.beat1=Dm7b5',
+      'bar6.beat3=G7',
+      'bar7.beat1=Cm7',
+      'bar8.beat1=Dm7b5',
+      'bar8.beat3=G7',
+    ]);
+  });
+
+  it('refuses an empty pattern and a backwards range', async () => {
+    const { fillChordOperations } = await import('@sibei/api');
+    expect(() => fillChordOperations(1, 4, ' | ', 4)).toThrow(/pattern is empty/);
+    expect(() => fillChordOperations(4, 2, 'C', 4)).toThrow(/not a range/);
+  });
+});
