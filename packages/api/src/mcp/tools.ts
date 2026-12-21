@@ -1,6 +1,8 @@
-import { projectScore } from '@sibei/model';
+import { lintScore, projectScore } from '@sibei/model';
 import type { Score } from '@sibei/model';
 import { EXPORT_FONTS, EXPORT_FORMATS, EXPORT_INSTRUMENTS, EXPORT_PAPERS } from '../export/export.js';
+import { parseChartText } from '../ops/chart-text.js';
+import { OperationError } from '../ops/errors.js';
 import { OPERATION_TYPES } from '../ops/operations.js';
 
 /**
@@ -61,7 +63,8 @@ export interface McpBackend {
   read(id: string): Promise<{ score: Score; version: number; updatedAt: string }>;
   /** Apply a create batch (its first operation is `score.create`). */
   create(operations: readonly unknown[]): Promise<unknown>;
-  apply(id: string, operations: readonly unknown[], expectedVersion: number): Promise<unknown>;
+  /** `dryRun` checks the batch and answers what would change without writing (SIB2-293). */
+  apply(id: string, operations: readonly unknown[], expectedVersion: number, options?: { dryRun?: boolean }): Promise<unknown>;
   undo(id: string, expectedVersion: number): Promise<unknown>;
   redo(id: string, expectedVersion: number): Promise<unknown>;
   exportScore(id: string, choices: ExportChoices): Promise<ExportedArtefact>;
@@ -177,7 +180,14 @@ export const MCP_TOOLS: readonly McpTool[] = [
     inputSchema: {
       type: 'object',
       required: ['id'],
-      properties: { id: ID, format: { type: 'string', enum: ['projection', 'json'], default: 'projection' } },
+      properties: {
+        id: ID,
+        format: { type: 'string', enum: ['projection', 'json'], default: 'projection' },
+        bars: {
+          type: 'string',
+          description: 'Only these bars of the projection, e.g. "5-8" or "9". Addresses stay the real ones. Saves context on a long chart.',
+        },
+      },
       additionalProperties: false,
     },
     access: 'read',
@@ -186,7 +196,15 @@ export const MCP_TOOLS: readonly McpTool[] = [
       const format = text(args, 'format', false) ?? 'projection';
       if (format === 'json') return json(record);
       if (format !== 'projection') throw invalid('`format` must be "projection" or "json"');
-      const projection = projectScore(record.score);
+      const bars = text(args, 'bars', false);
+      const found = bars === undefined ? null : /^(\d+)(?:-(\d+))?$/.exec(bars);
+      if (bars !== undefined && (found === null || Number(found[2] ?? found[1]) < Number(found[1]))) {
+        throw invalid('`bars` must be a bar or a range like "5-8"');
+      }
+      const projection = projectScore(
+        record.score,
+        found === null ? {} : { bars: { first: Number(found[1]), last: Number(found[2] ?? found[1]) } },
+      );
       return {
         content: [{ type: 'text', text: `${projection}\n\nversion: ${record.version}` }],
         structuredContent: { version: record.version, updatedAt: record.updatedAt, projection },
@@ -194,15 +212,47 @@ export const MCP_TOOLS: readonly McpTool[] = [
     },
   },
   {
+    name: 'lint_score',
+    description:
+      'Check a chart for authoring problems: a bar with no chord in a chart that has them, a repeat that never ' +
+      'closes, a missing final barline. Each finding has the `address` to fix. Advice only; nothing is changed. ' +
+      '(Review flags such as an unparsed chord or a bar that does not fill the meter are in `read_score`\'s `!`.)',
+    inputSchema: { type: 'object', required: ['id'], properties: { id: ID }, additionalProperties: false },
+    access: 'read',
+    async run(backend, args) {
+      const record = await backend.read(text(args, 'id', true)!);
+      return json({ version: record.version, findings: lintScore(record.score) });
+    },
+  },
+  {
     name: 'create_score',
     description:
       'Create a chart. `operations` is a batch whose first operation is `score.create`, e.g. ' +
       '{ "type": "score.create", "payload": { "id": "autumn-leaves", "title": "Autumn Leaves", "barCount": 32 } }, ' +
-      'optionally followed by more operations. Answers the new id and its version.',
-    inputSchema: { type: 'object', required: ['operations'], properties: { operations: OPERATIONS_SCHEMA }, additionalProperties: false },
+      'optionally followed by more operations. For a lead sheet, pass `chartText` instead: header lines then bars, ' +
+      'e.g. "title: Blue Bossa\\nkey: Cm\\n[A]\\n|: Cm7 | Fm7 | Dm7b5 G7 | Cm7 :|" (chords spread evenly over a bar, ' +
+      '`G7@4` pins a beat, `%` repeats the bar, `[A Name]` starts a section, `|:` `:|` `||` `|]` are barlines). ' +
+      'Answers the new id and its version.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        operations: OPERATIONS_SCHEMA,
+        chartText: { type: 'string', description: 'A whole lead sheet as text, instead of `operations`. Give `id` to name it.' },
+        id: { type: 'string', description: 'The new chart\'s id when using chartText (default: from the title).' },
+      },
+      additionalProperties: false,
+    },
     access: 'write',
     async run(backend, args) {
-      return json(await backend.create(operations(args)));
+      const chartText = text(args, 'chartText', false);
+      if (chartText === undefined) return json(await backend.create(operations(args)));
+      const id = text(args, 'id', false) ?? 'chart';
+      try {
+        return json(await backend.create(parseChartText(chartText, id)));
+      } catch (error) {
+        if (error instanceof OperationError) throw new McpToolError('validation', error.message);
+        throw error;
+      }
     },
   },
   {
@@ -214,12 +264,26 @@ export const MCP_TOOLS: readonly McpTool[] = [
     inputSchema: {
       type: 'object',
       required: ['id', 'expectedVersion', 'operations'],
-      properties: { id: ID, expectedVersion: EXPECTED, operations: OPERATIONS_SCHEMA },
+      properties: {
+        id: ID,
+        expectedVersion: EXPECTED,
+        operations: OPERATIONS_SCHEMA,
+        dryRun: {
+          type: 'boolean',
+          default: false,
+          description:
+            'When true, check the batch and answer what it would change (`changed`, `applied`, and `invalidBars`: ' +
+            'bars that would not fill the meter) without writing anything. Use it to test an uncertain batch.',
+        },
+      },
       additionalProperties: false,
     },
     access: 'write',
     async run(backend, args) {
-      return json(await backend.apply(text(args, 'id', true)!, operations(args), whole(args, 'expectedVersion')));
+      const dryRun = args.dryRun === true;
+      return json(
+        await backend.apply(text(args, 'id', true)!, operations(args), whole(args, 'expectedVersion'), dryRun ? { dryRun } : undefined),
+      );
     },
   },
   {

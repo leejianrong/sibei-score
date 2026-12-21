@@ -72,8 +72,8 @@ export function createServerBackend(options: ServerBackendOptions): McpBackend {
 
     create: (operations) => guard(() => applier.apply(owner, null, batchFrom({ operations }))),
 
-    apply: (id, operations, expectedVersion) =>
-      guard(() => applier.apply(owner, id, batchFrom({ operations, expectedVersion }))),
+    apply: (id, operations, expectedVersion, options) =>
+      guard(() => applier.apply(owner, id, batchFrom({ operations, expectedVersion, dryRun: options?.dryRun }))),
 
     undo: (id, expectedVersion) => guard(() => applier.undo(owner, id, expectedVersion)),
 
