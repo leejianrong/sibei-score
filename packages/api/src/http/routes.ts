@@ -912,11 +912,13 @@ export function batchFrom(body: unknown): Batch {
     operation?: Operation;
     operations?: Operation[];
     expectedVersion?: number;
+    dryRun?: boolean;
   };
   const operations = source.operations ?? (source.operation === undefined ? [] : [source.operation]);
   return {
     operations: Array.isArray(operations) ? operations : [],
     ...(source.expectedVersion === undefined ? {} : { expectedVersion: source.expectedVersion }),
+    ...(source.dryRun === true ? { dryRun: true } : {}),
   };
 }
 

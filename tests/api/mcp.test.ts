@@ -130,10 +130,10 @@ describe('the protocol', () => {
   it('lists only the tools a token may run', async () => {
     const both = await userWithToken('alice');
     const names = (await rpc(both.token, 'tools/list')).json().result.tools.map((t: { name: string }) => t.name);
-    expect(names).toEqual(['list_scores', 'read_score', 'create_score', 'edit_score', 'undo', 'redo', 'export_score']);
+    expect(names).toEqual(['list_scores', 'read_score', 'lint_score', 'create_score', 'edit_score', 'undo', 'redo', 'export_score']);
     const reader = await userWithToken('bob', ['mcp:read']);
     const readable = (await rpc(reader.token, 'tools/list')).json().result.tools.map((t: { name: string }) => t.name);
-    expect(readable).toEqual(['list_scores', 'read_score', 'export_score']);
+    expect(readable).toEqual(['list_scores', 'read_score', 'lint_score', 'export_score']);
   });
 
   it('gives every tool a JSON schema an agent can use', async () => {

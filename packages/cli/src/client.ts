@@ -64,7 +64,7 @@ export interface Client {
    * without one, and the compiler refusing one here is what stops this client being the reason
    * somebody rediscovers that at runtime.
    */
-  apply(id: string, operations: Operation[], expectedVersion: number): Promise<ApplyWire>;
+  apply(id: string, operations: Operation[], expectedVersion: number, options?: { dryRun?: boolean }): Promise<ApplyWire>;
   /**
    * Undo the last batch and redo the last undone one (V8a, ADR-0003). `expectedVersion` is required
    * for the same reason `apply`'s is: an undo carries the version it believes it is reverting, so it
@@ -272,6 +272,9 @@ export interface ApplyWire {
   version: number;
   changed: string[];
   applied: Operation[];
+  /** Present on a dry run only (SIB2-293). */
+  dryRun?: true;
+  invalidBars?: number[];
 }
 
 /** `POST /v1/scores/:id/undo|redo` (V8a). `moved` is false at the undo floor and the redo head. */
@@ -431,8 +434,12 @@ export function createClient(baseUrl: string = DEFAULT_BASE_URL, options: Client
     read: (id) => call('GET', `/v1/scores/${encodeURIComponent(id)}`),
     remove: (id) => call('DELETE', `/v1/scores/${encodeURIComponent(id)}`),
     create: (operations) => call('POST', '/v1/scores', { operations }),
-    apply: (id, operations, expectedVersion) =>
-      call('POST', `/v1/scores/${encodeURIComponent(id)}/ops`, { operations, expectedVersion }),
+    apply: (id, operations, expectedVersion, options) =>
+      call('POST', `/v1/scores/${encodeURIComponent(id)}/ops`, {
+        operations,
+        expectedVersion,
+        ...(options?.dryRun === true ? { dryRun: true } : {}),
+      }),
     undo: (id, expectedVersion) =>
       call('POST', `/v1/scores/${encodeURIComponent(id)}/undo`, { expectedVersion }),
     redo: (id, expectedVersion) =>

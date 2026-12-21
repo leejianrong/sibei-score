@@ -56,6 +56,33 @@ pnpm sbscore list
 | `--url <base>` / `SBSCORE_URL` | The API base URL. Defaults to `http://127.0.0.1:4321` (the `pnpm serve` default). A trailing slash is ignored. |
 | `--json` | Machine-readable JSON on stdout instead of the human text. On every verb. |
 | `--if-version N` | Optimistic concurrency on any verb that writes — see [Concurrency](#concurrency). |
+| `--bars 5-8` | On `show`: print only those bars (real addresses kept). |
+| `--dry-run` | On any verb that edits a chart: check the edit and print what it would change (and bars that would not fill the meter) without writing. The version is unchanged. |
+
+## A whole chart from text
+
+`sbscore new --from-text FILE` (or `-` for stdin) creates a chart from plain text in one call, and the MCP
+`create_score` tool takes the same text as `chartText`:
+
+```
+title: Blue Bossa
+key: Cm
+time: 4/4
+
+[A Head]
+|: Cm7 | Cm7 | Fm7 | Fm7 |
+| Dm7b5 G7 | Cm7 | Cm7 G7@4 | Cm7 :|
+[B]
+| % | % | Dm7b5 | G7 |]
+```
+
+Chords spread evenly over a bar unless one carries `@beat`; `%` repeats the previous bar; `|:` `:|` `||` `|]`
+are repeat, double and final barlines; `[A Name]` starts a section; `//` starts a comment. A refusal names the line.
+
+`sbscore lint <id> [--strict]` (and the MCP `lint_score` tool) lists authoring problems with an address each: a bar with no chord in a chart that has them, a repeat that never closes, a missing final barline. It is advice; `check` is the one for review flags.
+
+Once a chart exists, `sbscore chord fill <id> 5-8 --pattern "Cm7 | Fm7 | Dm7b5 G7"` cycles a pattern of bars over a
+bar range in one batch (one undo takes it all back), with the same placement rules.
 
 ## Addresses (ADR-0007)
 
@@ -466,14 +493,15 @@ landed after yours.
 ## Export
 
 ```sh
-sbscore export <id> [--pdf | --musicxml | --svg] [-o PATH]
+sbscore export <id> [--pdf | --musicxml | --svg | --midi] [-o PATH]
                     [--paper a4|letter] [--font normal|jazz]
                     [--page-numbers[=top-right]] [--page-number-format n|page|of]
                     [--page-number-first yes|no] [--blank-staves] [--no-bar-numbers] [--written]
                     [--for bb-trumpet|bb-tenor|eb-alto|eb-bari|f-horn]
 ```
 
-`--pdf` is the default. `--musicxml` writes MusicXML to open in MuseScore, Finale or Sibelius — it is
+`--midi` writes a Standard MIDI File (SIB2-305): the melody and the comped chords, repeats unfolded and ties joined, at the
+score's tempo mark (120 without one). Like MusicXML it ignores page choices. `--pdf` is the default. `--musicxml` writes MusicXML to open in MuseScore, Finale or Sibelius — it is
 a codec at the edges (ADR-0004), lossy in [known ways](../packages/codec), and it ignores `--paper`
 and `--font`, which are page choices. `--for` exports a transposing instrument's part (the notes it
 reads, transposed). Without `-o` the file is written to the working directory, named after the
