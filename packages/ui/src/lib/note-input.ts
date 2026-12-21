@@ -13,6 +13,7 @@ import {
   mapBarView,
   onsetOfBeat,
   beatOfOnset,
+  spellPitchAt,
   voiceIndexes,
 } from '@sibei/model';
 import type {
@@ -109,6 +110,8 @@ export type InputAction =
   | { type: 'duration'; value: NoteValue }
   | { type: 'dot' }
   | { type: 'pitch'; step: Step; add: boolean }
+  /** A key struck on a MIDI keyboard (SIB2-306): the pitch is exact, spelled by the key signature. `add` joins the last note as a chord. */
+  | { type: 'midi'; midi: number; add: boolean }
   | { type: 'rest' }
   | { type: 'accidental'; delta: -1 | 0 | 1 }
   | { type: 'tie' }
@@ -552,6 +555,21 @@ export function stepInput(state: InputState, action: InputAction, ctx: InputCont
 
     case 'rest':
       return enter(state, ctx, { kind: 'rest' });
+
+    case 'midi': {
+      if (state.atEnd) return done(state, [], END_MESSAGE);
+      const pitch = spellPitchAt(action.midi, ctx.key);
+      const found = action.add ? previousItem(ctx, caret) : null;
+      if (action.add && found !== null && found.item.kind === 'note') {
+        const op: Operation = {
+          type: 'note.add',
+          target: address(ctx, caret.lane, found.bar, found.item.onset),
+          payload: { pitch: formatPitch(pitch), duration: found.item.duration },
+        };
+        return done({ ...state, alter: null, last: pitch }, [op]);
+      }
+      return enter(state, ctx, { kind: 'note', pitch });
+    }
 
     case 'pitch': {
       if (state.atEnd) return done(state, [], END_MESSAGE);
