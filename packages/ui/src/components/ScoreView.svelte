@@ -54,6 +54,7 @@
   import { barAt, barBoxFor, pageBarBoxes } from '../lib/bar-hit.js';
   import { playbackPlan } from '@sibei/music';
   import { canPlay, startPlayback } from '../lib/playback.js';
+  import { listenToMidi } from '../lib/midi-input.js';
   import type { Player } from '../lib/playback.js';
   import { FIRST_LANE, clampLane, laneLabel, needsQualifier, notePinnedIn, qualifierOf, staffClef, tupletOf } from '../lib/lanes.js';
   import type { Lane } from '../lib/lanes.js';
@@ -1142,6 +1143,22 @@
     noteInput = startInput(ctx, laneFrom, from);
     inputMessage = null;
   }
+
+  // A MIDI keyboard plays into note input (SIB2-306) for as long as it is open; refused or absent Web MIDI is silent.
+  const inNoteInput = $derived(noteInput !== null);
+  $effect(() => {
+    if (!inNoteInput) return;
+    let stop: (() => void) | null = null;
+    let cancelled = false;
+    void listenToMidi((action) => dispatchInput(action)).then((close) => {
+      if (cancelled) close();
+      else stop = close;
+    });
+    return () => {
+      cancelled = true;
+      stop?.();
+    };
+  });
 
   function stopNoteInput(): void {
     void flushBurst();
