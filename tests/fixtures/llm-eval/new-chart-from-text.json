@@ -1,0 +1,13 @@
+{
+  "prompt": "Write me a 12-bar blues in F with a final barline.",
+  "steps": [
+    {
+      "tool": "create_score",
+      "args": {
+        "id": "f-blues",
+        "chartText": "title: F Blues\nkey: F\ntime: 4/4\n[A]\n| F7 | Bb7 | F7 | F7 |\n| Bb7 | Bb7 | F7 | D7 |\n| Gm7 | C7 | F7 D7 | Gm7 C7 |]"
+      }
+    }
+  ],
+  "expect": { "projectionIncludes": ["F Blues", "key F", "12 bars", "Gm7"] }
+}

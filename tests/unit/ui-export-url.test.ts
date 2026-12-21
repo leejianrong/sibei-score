@@ -41,8 +41,8 @@ describe('exportRoute prints the same format the URL requests', () => {
 });
 
 describe('the format list the toggle is built from', () => {
-  it('offers pdf first, then musicxml and svg, with human labels', () => {
-    expect(FORMATS.map((f) => f.value)).toEqual(['pdf', 'musicxml', 'svg']);
+  it('offers pdf first, then musicxml, svg and midi, with human labels', () => {
+    expect(FORMATS.map((f) => f.value)).toEqual(['pdf', 'musicxml', 'svg', 'midi']);
     expect(FORMATS.find((f) => f.value === 'musicxml')?.label).toBe('MusicXML');
   });
 });

@@ -1,0 +1,9 @@
+{
+  "prompt": "Change the chord in bar 6 of 'c' to Fm7.",
+  "setup": { "chartText": "title: C\n| C | F | G | C |\n| C | F | G | C |]" },
+  "steps": [
+    { "tool": "read_score", "args": { "id": "c", "bars": "5-8" } },
+    { "tool": "edit_score", "args": { "id": "c", "expectedVersion": "$latest", "operations": [{ "type": "chord.set", "target": "bar6.beat1", "payload": { "text": "Fm7" } }] } }
+  ],
+  "expect": { "projectionIncludes": ["Fm7"] }
+}

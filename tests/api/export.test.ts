@@ -164,6 +164,18 @@ describe('exporting a chart as a PDF (V3, R0)', () => {
   });
 });
 
+describe('exporting a chart as MIDI (SIB2-305)', () => {
+  it('answers with a Standard MIDI File', async () => {
+    await aChart();
+    const reply = await download('/v1/scores/score-1/export?format=midi');
+
+    expect(reply.status).toBe(200);
+    expect(reply.headers.get('content-type')).toBe('audio/midi');
+    expect(reply.headers.get('content-disposition')).toMatch(/\.mid"$/);
+    expect(reply.bytes.subarray(0, 4).toString('ascii')).toBe('MThd');
+  });
+});
+
 describe('exporting a chart as MusicXML (V8d, ADR-0004)', () => {
   it('answers with a MusicXML document the codec reads back', async () => {
     await aChart();
@@ -393,11 +405,11 @@ describe('exporting a chart as SVG, a page at a time (SIB2-190)', () => {
 describe('a format or an instrument this build cannot produce (ADR-0008)', () => {
   it('422s an unknown format and lists what there is', async () => {
     await aChart();
-    const response = await fetch(`${base}/v1/scores/score-1/export?format=midi`);
+    const response = await fetch(`${base}/v1/scores/score-1/export?format=docx`);
     expect(response.status).toBe(422);
     expect((await response.json() as { error: unknown }).error).toMatchObject({
       kind: 'unsupported-format',
-      detail: { kind: 'unsupported-format', requested: 'midi', supported: ['pdf', 'musicxml', 'svg'] },
+      detail: { kind: 'unsupported-format', requested: 'docx', supported: ['pdf', 'musicxml', 'svg', 'midi'] },
     });
   });
 
@@ -438,7 +450,7 @@ describe('a format or an instrument this build cannot produce (ADR-0008)', () =>
   });
 
   it('refuses before it reads, so an unknown format on a missing score is still 422', async () => {
-    expect((await fetch(`${base}/v1/scores/nope/export?format=midi`)).status).toBe(422);
+    expect((await fetch(`${base}/v1/scores/nope/export?format=docx`)).status).toBe(422);
   });
 });
 
