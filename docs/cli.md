@@ -493,14 +493,15 @@ landed after yours.
 ## Export
 
 ```sh
-sbscore export <id> [--pdf | --musicxml | --svg] [-o PATH]
+sbscore export <id> [--pdf | --musicxml | --svg | --midi] [-o PATH]
                     [--paper a4|letter] [--font normal|jazz]
                     [--page-numbers[=top-right]] [--page-number-format n|page|of]
                     [--page-number-first yes|no] [--blank-staves] [--no-bar-numbers] [--written]
                     [--for bb-trumpet|bb-tenor|eb-alto|eb-bari|f-horn]
 ```
 
-`--pdf` is the default. `--musicxml` writes MusicXML to open in MuseScore, Finale or Sibelius — it is
+`--midi` writes a Standard MIDI File (SIB2-305): the melody and the comped chords, repeats unfolded and ties joined, at the
+score's tempo mark (120 without one). Like MusicXML it ignores page choices. `--pdf` is the default. `--musicxml` writes MusicXML to open in MuseScore, Finale or Sibelius — it is
 a codec at the edges (ADR-0004), lossy in [known ways](../packages/codec), and it ignores `--paper`
 and `--font`, which are page choices. `--for` exports a transposing instrument's part (the notes it
 reads, transposed). Without `-o` the file is written to the working directory, named after the
