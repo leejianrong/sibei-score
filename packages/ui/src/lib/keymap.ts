@@ -26,7 +26,8 @@ export type ChartAction =
   | 'up'
   | 'down'
   | 'voice'
-  | 'note-input';
+  | 'note-input'
+  | 'play';
 
 export interface Binding {
   action: ChartAction;
@@ -60,6 +61,7 @@ export const BINDINGS: readonly Binding[] = [
   },
   { action: 'help', keys: '?', does: 'This list', inNoteInput: true, match: (e) => e.key === '?' && plain(e), samples: [key('?', { shiftKey: true })] },
   { action: 'note-input', keys: 'N', does: 'Start note input (at the selected note or bar)', inNoteInput: false, match: (e) => e.key.toLowerCase() === 'n' && plain(e), samples: [key('n'), key('N', { shiftKey: true })] },
+  { action: 'play', keys: 'Space', does: 'Play or stop the chart from the start (repeats unfolded)', inNoteInput: false, match: (e) => bare(e) && e.key === ' ', samples: [key(' ')] },
   { action: 'select-all', keys: 'Ctrl/⌘ A', does: 'Pick every note and rest of the active staff', inNoteInput: false, match: (e) => mod(e) && e.key.toLowerCase() === 'a', samples: [key('a', { ctrlKey: true }), key('a', { metaKey: true })] },
   { action: 'next', keys: '→', does: 'Move the selection to the next note or rest in the voice (with none selected: the first)', inNoteInput: false, match: (e) => bare(e) && e.key === 'ArrowRight', samples: [key('ArrowRight')] },
   { action: 'prev', keys: '←', does: 'Move the selection to the previous note or rest in the voice (with none selected: the last)', inNoteInput: false, match: (e) => bare(e) && e.key === 'ArrowLeft', samples: [key('ArrowLeft')] },
@@ -118,7 +120,7 @@ export const INPUT_ROWS: ReadonlyArray<{ keys: string; does: string; samples: Ke
 export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
   {
     title: 'Anywhere in a chart',
-    rows: [rowOf('undo'), rowOf('redo'), rowOf('note-input'), rowOf('voice'), rowOf('help')],
+    rows: [rowOf('undo'), rowOf('redo'), rowOf('play'), rowOf('note-input'), rowOf('voice'), rowOf('help')],
   },
   {
     title: 'Selecting and editing',

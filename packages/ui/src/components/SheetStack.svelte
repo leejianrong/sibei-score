@@ -52,6 +52,8 @@
     chordSelection?: { pageIndex: number; box: OverlayBox } | null;
     /** Which bar is selected (V7c) — a bracket over the whole bar rather than a tight box on one glyph. */
     barSelection?: { pageIndex: number; box: OverlayBox } | null;
+    /** The bar being played (SIB2-304), washed so the ear and the eye keep together. */
+    playhead?: { pageIndex: number; box: OverlayBox } | null;
     /** The note-input caret (SIB2-155): the box of the previewed note, engraved by the one render path. */
     caret?: { pageIndex: number; box: OverlayBox } | null;
     /** The empty beat under the pointer, where a click would add a chord (V5e). */
@@ -64,7 +66,7 @@
     onhover?: (pageIndex: number, point: Point | null, pxPerUnit?: number) => void;
   }
 
-  const { pages, title = '', projection = '', selection = null, rangeSelection = null, multiSelection = [], chordSelection = null, barSelection = null, caret = null, addHint = null, hoverItem = null, onselect, onhover }: Props = $props();
+  const { pages, title = '', projection = '', selection = null, rangeSelection = null, multiSelection = [], chordSelection = null, barSelection = null, playhead = null, caret = null, addHint = null, hoverItem = null, onselect, onhover }: Props = $props();
   const multi = $derived(pages.length > 1);
 
   /** Screen pixels per layout unit of this page as drawn, which turns a pixel slop into layout units (SIB2-275). */
@@ -144,6 +146,9 @@
           {@html page.svg}
           {#if barSelection !== null && barSelection.pageIndex === index}
             <div class="hit barsel" style={boxStyle(barSelection.box, page)}></div>
+          {/if}
+          {#if playhead !== null && playhead.pageIndex === index}
+            <div class="hit playhead" data-testid="playhead" style={boxStyle(playhead.box, page)}></div>
           {/if}
           {#if caret !== null && caret.pageIndex === index}
             <div class="hit caret" data-testid="note-input-ghost" style={boxStyle(caret.box, page)}></div>
@@ -246,6 +251,11 @@
   }
   /* A selected bar is a region, not a glyph: a lighter wash and a full outline so it reads as
      "this whole bar" without burying the ink it sits over. */
+  .hit.playhead {
+    background: var(--accent-wash);
+    border-left: 3px solid var(--accent);
+    pointer-events: none;
+  }
   .hit.barsel {
     background: var(--accent-wash);
     outline: 1.5px solid var(--accent);
