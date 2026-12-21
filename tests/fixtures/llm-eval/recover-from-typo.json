@@ -1,0 +1,10 @@
+{
+  "prompt": "Add a Bb7 on the first beat of bar 2 in my chart 'c'.",
+  "setup": { "chartText": "title: C\n| C | F | G | C |]" },
+  "steps": [
+    { "tool": "edit_score", "args": { "id": "c", "expectedVersion": "$latest", "operations": [{ "type": "chord.sett", "target": "bar2.beat1", "payload": { "text": "Bb7" } }] }, "expectError": { "kind": "unknown-operation", "messageIncludes": "Did you mean chord.set" } },
+    { "tool": "edit_score", "args": { "id": "c", "expectedVersion": "$latest", "dryRun": true, "operations": [{ "type": "chord.set", "target": "bar2.beat1", "payload": { "text": "Bb7" } }] } },
+    { "tool": "edit_score", "args": { "id": "c", "expectedVersion": "$latest", "operations": [{ "type": "chord.set", "target": "bar2.beat1", "payload": { "text": "Bb7" } }] } }
+  ],
+  "expect": { "projectionIncludes": ["Bb7"] }
+}
