@@ -125,14 +125,15 @@ function soundingIn(view: BarView): { sounding: Sounding; tieStart: boolean; tie
   return out;
 }
 
-export function playbackPlan(score: Score, options: PlaybackOptions = {}): PlaybackPlan {
+/** Quarter notes per minute the score's tempo mark asks for (its unit may not be a quarter); 120 with no mark. */
+export function tempoBpm(score: Score): number {
   const tempo = score.meta.tempo;
-  // The mark's unit may not be a quarter: convert to quarter-note beats per minute.
-  const markBpm =
-    tempo === undefined
-      ? DEFAULT_BPM
-      : tempo.bpm * (4 / tempo.unit.value) * (tempo.unit.dots === 1 ? 1.5 : 1);
-  const bpm = options.bpm ?? markBpm;
+  if (tempo === undefined) return DEFAULT_BPM;
+  return tempo.bpm * (4 / tempo.unit.value) * (tempo.unit.dots === 1 ? 1.5 : 1);
+}
+
+export function playbackPlan(score: Score, options: PlaybackOptions = {}): PlaybackPlan {
+  const bpm = options.bpm ?? tempoBpm(score);
   const secPerTick = 60 / bpm / TICKS_PER_QUARTER;
   const order = playbackOrder(score);
   const withChords = options.chords ?? true;

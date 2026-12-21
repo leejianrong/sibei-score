@@ -2166,6 +2166,12 @@
             The browser's own drawing as SVG, one file per page (<code>export --svg</code>). Pick the page above.
           </p>
         {/if}
+        {#if format === 'midi'}
+          <p class="control-note">
+            A Standard MIDI File (<code>export --midi</code>): the melody and the comped chords, repeats unfolded and
+            ties joined. Like MusicXML it ignores paper and face.
+          </p>
+        {/if}
         {#if format === 'musicxml'}
           <p class="control-note">
             MusicXML is a codec at the edges (ADR-0004) — lossy in known ways, and it ignores the

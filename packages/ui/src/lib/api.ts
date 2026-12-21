@@ -708,7 +708,7 @@ export const INSTRUMENTS: readonly InstrumentOption[] = [
  * way `ExportInstrument` is. An unknown value is a 422, the same no-fallback bargain paper makes.
  * MusicXML is a codec at the edges (ADR-0004), not a render, so it ignores paper and face.
  */
-export type ExportFormat = 'pdf' | 'musicxml' | 'svg';
+export type ExportFormat = 'pdf' | 'musicxml' | 'svg' | 'midi';
 
 export interface FormatOption {
   value: ExportFormat;
@@ -720,6 +720,7 @@ export const FORMATS: readonly FormatOption[] = [
   { value: 'pdf', label: 'PDF' },
   { value: 'musicxml', label: 'MusicXML' },
   { value: 'svg', label: 'SVG' },
+  { value: 'midi', label: 'MIDI' },
 ];
 
 export interface ExportChoice {

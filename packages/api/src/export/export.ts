@@ -10,7 +10,7 @@ import {
 import { layout } from '@sibei/layout';
 import type { PageNumberFormat, PageNumberPosition, PageNumberSettings, PageSpecInput, Paper } from '@sibei/layout';
 import type { Id, Score } from '@sibei/model';
-import { scoreToMusicXml } from '@sibei/codec';
+import { scoreToMidi, scoreToMusicXml } from '@sibei/codec';
 import { renderScoreToPdf, renderScoreToSvg } from '@sibei/pdf';
 import type { BlobKey, BlobStore } from '../blob/blob-store.js';
 import type { Owner, ScoreReader, ScoreRecord } from '../store/repository.js';
@@ -31,7 +31,7 @@ import type { PartInstrument } from '@sibei/music';
  * edit, the same distinction ADR-0028's migration write-back turns on.
  */
 
-export const EXPORT_FORMATS = ['pdf', 'musicxml', 'svg'] as const;
+export const EXPORT_FORMATS = ['pdf', 'musicxml', 'svg', 'midi'] as const;
 export type ExportFormat = (typeof EXPORT_FORMATS)[number];
 
 /**
@@ -122,6 +122,8 @@ const CONTENT_TYPES: Record<ExportFormat, string> = {
   musicxml: 'application/vnd.recordare.musicxml+xml',
   // The browser's own page markup, byte for byte (SIB2-190): `layout` + `engrave`, the one render path.
   svg: 'image/svg+xml',
+  // A Standard MIDI File (SIB2-305): a codec at the edge like MusicXML, so paper and face do not enter into it.
+  midi: 'audio/midi',
 };
 
 /**
@@ -174,15 +176,15 @@ export function exportBlobKey(
     ...(request.format === 'svg' ? [`page-${String(request.page ?? 1)}`] : []),
     // Absent when there are none, so every key made before page numbers existed is still the key for the same
     // bytes. A PDF's or an SVG's page numbers change them; MusicXML ignores them.
-    ...(request.format !== 'musicxml' && request.pageNumbers
+    ...(!isCodecFormat(request.format) && request.pageNumbers
       ? [`pn-${request.pageNumbers.position}-${request.pageNumbers.format}-${request.pageNumbers.first ? 'first' : 'skip'}`]
       : []),
     // Last, and absent when drawn (the default), so no key made before this option existed changes (SIB2-191).
-    ...(request.format !== 'musicxml' && request.barNumbers === false ? ['nobn'] : []),
+    ...(!isCodecFormat(request.format) && request.barNumbers === false ? ['nobn'] : []),
     // Likewise last and absent when off, so no key made before blank staves existed changes (SIB2-181).
-    ...(request.format !== 'musicxml' && request.blankStaves ? ['blank'] : []),
+    ...(!isCodecFormat(request.format) && request.blankStaves ? ['blank'] : []),
     // Likewise last and absent when off (SIB2-239).
-    ...(request.format !== 'musicxml' && request.written ? ['written'] : []),
+    ...(!isCodecFormat(request.format) && request.written ? ['written'] : []),
   ].join(':');
 }
 
@@ -218,7 +220,7 @@ export function createExporter(
         },
       });
 
-      const part = writtenPart(record.score, request.instrument, { ownParts: request.format !== 'musicxml' && request.written === true });
+      const part = writtenPart(record.score, request.instrument, { ownParts: !isCodecFormat(request.format) && request.written === true });
       // An SVG is one page, so say how many there are and refuse one that is not there, hit or miss.
       const pages = request.format === 'svg' ? svgPageCount(part, request) : undefined;
       if (pages !== undefined && (request.page ?? 1) > pages) return { ok: false, reason: 'no-such-page', pages };
@@ -264,6 +266,8 @@ function render(score: Score, request: ExportRequest): Promise<Buffer> {
       if (page === undefined) throw new Error(`no page ${String(request.page)} to render`);
       return Promise.resolve(Buffer.from(page.svg, 'utf8'));
     }
+    case 'midi':
+      return Promise.resolve(Buffer.from(scoreToMidi(score)));
     case 'musicxml':
       // A codec at the edge (ADR-0004), not a render: MusicXML is text off the score, so paper and
       // font do not enter into it. `writtenPart` already applied above, so a part exports transposed.
@@ -271,6 +275,11 @@ function render(score: Score, request: ExportRequest): Promise<Buffer> {
     default:
       return exhaustive(request.format);
   }
+}
+
+/** MusicXML and MIDI are codecs at the edges (ADR-0004): they ignore every page choice. */
+function isCodecFormat(format: ExportFormat): boolean {
+  return format === 'musicxml' || format === 'midi';
 }
 
 function exhaustive(format: never): never {
@@ -295,7 +304,7 @@ function downloadName(score: Score, format: ExportFormat, instrument: ExportInst
   const part = instrument === 'concert' ? '' : ` - ${partLabel(instrument)}`;
   // An SVG is one page of several, so its name says which (`Body and Soul - page 2.svg`).
   const which = format === 'svg' ? ` - page ${String(page ?? 1)}` : '';
-  return `${stem === '' ? 'score' : stem}${part}${which}.${format}`;
+  return `${stem === '' ? 'score' : stem}${part}${which}.${format === 'midi' ? 'mid' : format}`;
 }
 
 /** The query value, or null when it is not a format this build can produce. */
