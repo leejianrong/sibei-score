@@ -89,7 +89,7 @@ const USAGE = `sbscore — a jazz lead sheet, from the command line
   sbscore lint <id> [--strict]             authoring problems: empty bars, unclosed repeats, no final barline
   sbscore show <id> [--bars 5-8]           the text projection (only those bars with --bars)
   sbscore check <id> [--strict]            list every flagged object with its address and reasons (--strict: exit 2 if any)
-  sbscore export <id> [--pdf|--musicxml|--svg] [-o PATH] [--paper a4|letter] [--font normal|jazz]
+  sbscore export <id> [--pdf|--musicxml|--svg|--midi] [-o PATH] [--paper a4|letter] [--font normal|jazz]
               [--page-numbers[=top-right|…]] [--page-number-format n|page|of] [--page-number-first yes|no]
               [--blank-staves]   fill the rest of the last PDF page with empty staves
               [--written]   write each transposing part at its own written pitch (the print is concert by default)
@@ -580,9 +580,9 @@ async function exportScore(
       'there is no --png: this build ships no rasteriser. Use --svg (the browser\'s own SVG, one file per page) and convert it, e.g. rsvg-convert -z 2 page.svg -o page.png',
     );
   }
-  const chosen = ['pdf', 'musicxml', 'svg'].filter((name) => flags.switches.has(name));
+  const chosen = ['pdf', 'musicxml', 'svg', 'midi'].filter((name) => flags.switches.has(name));
   if (chosen.length > 1) {
-    throw new CliError(EXIT.usage, 'usage', 'choose one of --pdf, --musicxml or --svg, not several');
+    throw new CliError(EXIT.usage, 'usage', 'choose one of --pdf, --musicxml, --svg or --midi, not several');
   }
   const format = chosen[0] ?? 'pdf';
   if (chosen.length === 1) query.format = format;
@@ -616,7 +616,7 @@ async function exportScore(
     out: flags.options.get('out'),
     // A name off a socket is a suggestion, never a path (`output.ts`).
     suggested: artefact.filename,
-    fallback: fallbackName(id, format),
+    fallback: fallbackName(id, format === 'midi' ? 'mid' : format),
     cwd,
     isDirectory,
   });
