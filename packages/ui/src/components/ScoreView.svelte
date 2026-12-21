@@ -52,6 +52,9 @@
   import { beatSlotAt, chordAt, pageChordBoxes } from '../lib/chord-hit.js';
   import type { ChordBox } from '../lib/chord-hit.js';
   import { barAt, barBoxFor, pageBarBoxes } from '../lib/bar-hit.js';
+  import { playbackPlan } from '@sibei/music';
+  import { canPlay, startPlayback } from '../lib/playback.js';
+  import type { Player } from '../lib/playback.js';
   import { FIRST_LANE, clampLane, laneLabel, needsQualifier, notePinnedIn, qualifierOf, staffClef, tupletOf } from '../lib/lanes.js';
   import type { Lane } from '../lib/lanes.js';
   import { renderScorePages } from '../lib/render.js';
@@ -423,6 +426,37 @@
   // not an item, so it is its own state; the id is just the page and the bar number, and everything
   // the Structure panel shows is looked up fresh from the model by number, so a reload never leaves
   // it holding a stale copy (the same discipline as note/chord selection).
+  // Playback (SIB2-304): the bar now sounding (a score bar number), drawn as a playhead over the sheet.
+  let player: Player | null = null;
+  let playing = $state(false);
+  let playingBar = $state<number | null>(null);
+  function stopPlayback(): void {
+    player?.stop();
+  }
+  function togglePlay(): void {
+    if (playing) return stopPlayback();
+    if (score === null || !canPlay()) return;
+    const current = score;
+    playing = true;
+    player = startPlayback(playbackPlan(current), {
+      onbar: (index) => (playingBar = current.bars[index]?.number ?? null),
+      onend: () => {
+        playing = false;
+        playingBar = null;
+        player = null;
+      },
+    });
+  }
+  $effect(() => () => player?.stop());
+  const playOverlay = $derived.by(() => {
+    if (playingBar === null) return null;
+    for (const [pageIndex, page] of pages.entries()) {
+      const box = barBoxFor(pageBarBoxes(page.layout), playingBar, 0);
+      if (box !== null) return { pageIndex, box };
+    }
+    return null;
+  });
+
   let barSel = $state<{ pageIndex: number; barNumber: number; staffIndex: number } | null>(null);
 
   // The active staff and voice (ADR-0041, slice 5b): where an edit by position lands. A click on a note,
@@ -1538,6 +1572,11 @@
         void runMove(action);
         return;
       }
+      if (action === 'play' && !control) {
+        event.preventDefault();
+        togglePlay();
+        return;
+      }
       if (showShortcuts) return;
       if (noteInput !== null) {
         if (!editable) return;
@@ -2166,6 +2205,12 @@
             The browser's own drawing as SVG, one file per page (<code>export --svg</code>). Pick the page above.
           </p>
         {/if}
+        {#if format === 'midi'}
+          <p class="control-note">
+            A Standard MIDI File (<code>export --midi</code>): the melody and the comped chords, repeats unfolded and
+            ties joined. Like MusicXML it ignores paper and face.
+          </p>
+        {/if}
         {#if format === 'musicxml'}
           <p class="control-note">
             MusicXML is a codec at the edges (ADR-0004) — lossy in known ways, and it ignores the
@@ -2251,6 +2296,11 @@
                 {/if}
               </div>
             {/if}
+            {#if canPlay()}
+              <button type="button" class="play-btn" aria-pressed={playing} onclick={togglePlay}>
+                {playing ? 'Stop' : 'Play'}
+              </button>
+            {/if}
             <div class="zoom" role="group" aria-label="Zoom">
               <button
                 aria-label="Zoom out"
@@ -2310,6 +2360,7 @@
             multiSelection={pickedOverlays}
             chordSelection={chordOverlay}
             barSelection={barOverlay}
+            playhead={playOverlay}
             addHint={hoverSlot}
             hoverItem={hoverItem}
             onselect={handleSheetClick}
@@ -2754,6 +2805,19 @@
     font-size: 11px;
     color: var(--ink-faint);
     letter-spacing: 0.05em;
+  }
+  .play-btn {
+    background: none;
+    border: 1px solid var(--rule);
+    height: 24px;
+    padding: 0 12px;
+    cursor: pointer;
+    color: var(--ink-soft);
+  }
+  .play-btn:hover,
+  .play-btn[aria-pressed='true'] {
+    color: var(--accent);
+    border-color: var(--accent);
   }
   .zoom {
     display: flex;

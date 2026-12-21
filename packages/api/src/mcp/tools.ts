@@ -1,4 +1,4 @@
-import { projectScore } from '@sibei/model';
+import { lintScore, projectScore } from '@sibei/model';
 import type { Score } from '@sibei/model';
 import { EXPORT_FONTS, EXPORT_FORMATS, EXPORT_INSTRUMENTS, EXPORT_PAPERS } from '../export/export.js';
 import { parseChartText } from '../ops/chart-text.js';
@@ -209,6 +209,19 @@ export const MCP_TOOLS: readonly McpTool[] = [
         content: [{ type: 'text', text: `${projection}\n\nversion: ${record.version}` }],
         structuredContent: { version: record.version, updatedAt: record.updatedAt, projection },
       };
+    },
+  },
+  {
+    name: 'lint_score',
+    description:
+      'Check a chart for authoring problems: a bar with no chord in a chart that has them, a repeat that never ' +
+      'closes, a missing final barline. Each finding has the `address` to fix. Advice only; nothing is changed. ' +
+      '(Review flags such as an unparsed chord or a bar that does not fill the meter are in `read_score`\'s `!`.)',
+    inputSchema: { type: 'object', required: ['id'], properties: { id: ID }, additionalProperties: false },
+    access: 'read',
+    async run(backend, args) {
+      const record = await backend.read(text(args, 'id', true)!);
+      return json({ version: record.version, findings: lintScore(record.score) });
     },
   },
   {

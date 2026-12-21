@@ -25,3 +25,4 @@ export {
   DEFAULT_MAX_DEPTH,
 } from './xml.js';
 export type { XmlElement, XmlNode, XmlText, ParseOptions } from './xml.js';
+export { scoreToMidi } from './midi.js';
