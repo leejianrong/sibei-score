@@ -928,6 +928,7 @@
   }
   .dots {
     display: flex;
+    flex-wrap: wrap;
     gap: 4px;
   }
   .dots button {

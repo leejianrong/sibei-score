@@ -248,7 +248,7 @@ sbscore reparse sc_7f3a --engine oemer      # re-run oemer over the kept scans -
 ```sh
 sbscore note add <id> <address> --pitch Eb5 --dur 8 [--accidental auto|show|hide|paren] [--spell]
 sbscore note set <id> <address> [--pitch Eb5] [--dur 8] [--tie start|stop|both|none] [--accidental auto|show|hide|paren] [--spell|--unspell]
-                [--artic staccato,accent,marcato|none]                        # marks by the notehead; none clears
+                [--artic staccato,accent,marcato,scoop,plop,fall,doit|none]   # marks by the notehead; none clears
 sbscore note rm  <id> <address>      # bar3.n2.Eb5 removes one pitch of a chord
 sbscore note move <id> <address> --to s2[.v1]   # re-home a note, a chord or one pitch (bar3.n2.E4) on another staff, same time and length
 sbscore hands move <id> <bars> --from s1 --to s2 [--below C4 | --above C4]   # bars 5, 3-8 or bar3-bar8; a chord splits at the pitch
@@ -329,14 +329,17 @@ carries `<grace slash="yes"/>` notes with no duration before the principal, read
 or with no note after it is dropped with a warning). In the browser, select a note: the inspector has a Grace
 notes section. Charts written before grace notes need no migration (an optional field, absent when none).
 
-**Articulations** are staccato, accent and marcato on a note: `--artic staccato,accent` on `note add` or `note
+**Articulations** are staccato, accent, marcato and the jazz marks on a note: `--artic staccato,accent` on `note add` or `note
 set` (the list replaces the note's marks; `--artic none` clears them; omitting it leaves them alone). They draw
 on the notehead side, away from the stem (below an up stem, above a down stem), stacked staccato nearest, with
 a staccato dot moved into the next space when it would land on a staff line, and the chord band rises to
 clear them. `show` prints them after the duration as `:stac:acc:mar` (`c5/4:stac`). MusicXML carries
 `<staccato/>`, `<accent/>` and `<strong-accent/>` (our marcato) in `<articulations>`; any other articulation in
-a file is dropped with a warning. Jazz articulations (fall, doit, scoop) are not modelled. In the browser,
-select a note and toggle Staccato, Accent and Marcato, then Save. Charts written before articulations need no
+a file is dropped with a warning. The jazz articulations (SIB2-309) are `scoop` and `plop` (a curl leading into
+the note, drawn left of the head) and `fall` and `doit` (a curl leaving it, right of the head); they take no room
+above or below, show as `:scoop :plop :fall :doit`, and are MusicXML's `<scoop/>`, `<plop/>`, `<falloff/>` and
+`<doit/>`. A note keeps one lead-in and one tail (the first of each pair in that order is drawn). In the browser,
+select a note and toggle Staccato, Accent, Marcato, Scoop, Plop, Fall and Doit, then Save. Charts written before articulations need no
 migration.
 
 A **slur** runs from one note to a later one, in the same bar or another: `sbscore slur set <id> bar1.n2

@@ -12,7 +12,7 @@ import type {
   NoteItem,
   RestItem,
 } from '@sibei/layout';
-import { ARTICULATION_BAND, LAYOUT_BAR_ITEM_KINDS, NAV_BAND, writtenPitch } from '@sibei/layout';
+import { ARTICULATION_BAND, LAYOUT_BAR_ITEM_KINDS, NAV_BAND, stackedMarks, writtenPitch } from '@sibei/layout';
 import type { AccidentalDisplay, Alter, Clef, Dynamic, Id, Lyric, TimeSignature } from '@sibei/model';
 import { TICKS_PER_WHOLE, beatTicks, durationTicks, headOf } from '@sibei/model';
 import { furnitureText } from './furniture.js';
@@ -56,13 +56,14 @@ import {
   stem,
   stemDirection,
   stemElement,
+  dotsWidth,
 } from './stems.js';
 import type { SvgElement } from './svg.js';
 import { el, serialise } from './svg.js';
 import type { TieEnd } from './ties.js';
 import { tie } from './ties.js';
 import { slur } from './slurs.js';
-import { articulations, fermata, fermataBelow } from './marks.js';
+import { articulations, fermata, fermataBelow, sideMarks } from './marks.js';
 import { graceInk } from './graces.js';
 import type { ChordStyle } from './text.js';
 import {
@@ -1013,15 +1014,24 @@ function engraveBar(
       ink.push(...graceInk(font, entry.item.graces, entry.graceXs, entry.item.ottava, staveY));
     }
     if (entry.item.kind === 'note' && entry.item.articulations !== undefined && entry.item.articulations.length > 0) {
+      const anchor = {
+        x: note.x,
+        width: font.width(note.glyph),
+        // The head marks sit on is the chord's far end from the stem: its lowest for an up stem, its highest for a down.
+        y: positionY(markedPosition(note), staveY),
+        staveY,
+        stem: note.stem?.direction ?? forced ?? stemDirection(note.position),
+        marks: entry.item.articulations,
+      } as const;
+      // The jazz marks sit past the cell's leftmost ink and the rightmost head and dots, where spacing reserved room.
+      const headWidth = font.width(note.glyph);
+      const rightHead = Math.max(note.x, ...(note.chord?.heads ?? []).map((head) => head.x));
       ink.push(
-        ...articulations(font, {
-          x: note.x,
-          width: font.width(note.glyph),
-          // The head marks sit on is the chord's far end from the stem: its lowest for an up stem, its highest for a down.
-          y: positionY(markedPosition(note), staveY),
-          staveY,
-          stem: note.stem?.direction ?? forced ?? stemDirection(note.position),
-          marks: entry.item.articulations,
+        ...articulations(font, anchor),
+        ...sideMarks(font, entry.item.articulations, {
+          leadX: entry.leftEdge,
+          tailX: rightHead + headWidth + dotsWidth(font, entry.item.duration),
+          y: anchor.y,
         }),
       );
     }
@@ -1032,7 +1042,7 @@ function engraveBar(
       const under = mode.lowFermatas === true && entry.item.kind === 'note' && (mode.stems === 'down' || note.position > 8);
       if (under) {
         const headBottom = positionY(note.position, staveY) + units(0.5);
-        const marks = (entry.item.kind === 'note' ? (entry.item.articulations?.length ?? 0) : 0) * ARTICULATION_BAND;
+        const marks = (entry.item.kind === 'note' ? stackedMarks(entry.item) : 0) * ARTICULATION_BAND;
         ink.push(
           fermataBelow(font, {
             x: note.x,
@@ -1053,7 +1063,7 @@ function engraveBar(
               ? null
               : (up && note.stem !== null ? Math.min(headTop, note.stem.endY) : headTop) -
                 // Marks over a down-stemmed head push the fermata up past them (SIB2-179).
-                (up ? 0 : (entry.item.articulations?.length ?? 0) * ARTICULATION_BAND),
+                (up ? 0 : (entry.item.kind === 'note' ? stackedMarks(entry.item) : 0) * ARTICULATION_BAND),
         }),
       );
     }

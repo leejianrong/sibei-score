@@ -1,5 +1,5 @@
 import type { BarView, Clef, Id, OctaveShift, Pitch } from '@sibei/model';
-import { STEPS } from '@sibei/model';
+import { STACKED_ARTICULATIONS, STEPS } from '@sibei/model';
 import type { PageSpec } from './page.js';
 
 /**
@@ -122,6 +122,8 @@ export const FERMATA_HEIGHT = 15;
 
 /** Room one articulation mark takes beside a notehead: its glyph plus the gap (SIB2-179), shared with the engraver. */
 export const ARTICULATION_BAND = 12;
+/** How far a jazz scoop, plop, fall or doit reaches above or below the notehead's edge (SIB2-309): 1.5 spaces less the half head. */
+export const SIDE_MARK_REACH = 10;
 
 export interface SystemVertical {
   /** Units from the top of the system to the top staff line. */
@@ -214,18 +216,23 @@ export function staffInk(
       const below = (BOTTOM_LINE - lowest) * STEP_UNITS + NOTEHEAD_UNITS;
       inkAbove = Math.max(inkAbove, above + (stemUp ? STEM_UNITS : 0));
       // Marks sit on the notehead side, away from the stem, and each takes a band of room (SIB2-179).
-      if (item.articulations !== undefined && item.articulations.length > 0) {
-        const room = ARTICULATION_BAND * item.articulations.length;
+      const stacked = stackedMarks(item);
+      if (stacked > 0) {
+        const room = ARTICULATION_BAND * stacked;
         if (stemUp) inkBelow = Math.max(inkBelow, below + room);
         else inkAbove = Math.max(inkAbove, above + room);
       }
+      // A doit or plop climbs above the head and a fall or scoop dips below it, stem or no stem (SIB2-309).
+      const sides = item.articulations ?? [];
+      if (sides.includes('doit') || sides.includes('plop')) inkAbove = Math.max(inkAbove, above + SIDE_MARK_REACH);
+      if (sides.includes('fall') || sides.includes('scoop')) inkBelow = Math.max(inkBelow, below + SIDE_MARK_REACH);
       if (item.fermata === true && lowFermatas && (forced === 'down' || lowest < BOTTOM_LINE)) {
         // Hung under the note: its head, a down stem and an up stem's marks below the head all lie above it.
-        const marks = (item.articulations?.length ?? 0) * ARTICULATION_BAND;
+        const marks = stackedMarks(item) * ARTICULATION_BAND;
         const reach = below + (stemUp ? marks : STEM_UNITS);
         inkBelow = Math.max(inkBelow, Math.max(FERMATA_BASE, reach + FERMATA_GAP) + FERMATA_HEIGHT);
       } else if (item.fermata === true) {
-        const marks = (item.articulations?.length ?? 0) * ARTICULATION_BAND;
+        const marks = stackedMarks(item) * ARTICULATION_BAND;
         const reach = above + (stemUp ? STEM_UNITS : marks);
         inkAbove = Math.max(inkAbove, Math.max(FERMATA_BASE, reach + FERMATA_GAP) + FERMATA_HEIGHT);
       }
@@ -291,4 +298,9 @@ export function systemVertical(input: SystemVerticalInput, spec: PageSpec): Syst
     ...(lyricOffset === undefined ? {} : { lyricOffset, lyricVerses: verses }),
     height: aboveStaff + spec.staffHeight + belowStaff,
   };
+}
+
+/** How many of a note's marks stack over or under the head; the jazz marks beside it take no such room (SIB2-309). */
+export function stackedMarks(item: { articulations?: readonly string[] }): number {
+  return (item.articulations ?? []).filter((mark) => (STACKED_ARTICULATIONS as readonly string[]).includes(mark)).length;
 }

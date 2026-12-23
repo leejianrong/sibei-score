@@ -135,9 +135,9 @@ export interface Note {
    */
   lyrics?: Lyric[];
   /**
-   * Staccato, accent and marcato marks on this note (SIB2-179), in `ARTICULATIONS` order and without repeats.
-   * Optional-and-absent when there are none, so no stored document changes shape (ADR-0028). Jazz
-   * articulations (fall, doit, scoop) are not modelled.
+   * Staccato, accent and marcato marks (SIB2-179) and the jazz scoop, plop, fall and doit (SIB2-309) on this
+   * note, in `ARTICULATIONS` order and without repeats. Optional-and-absent when there are none, so no stored
+   * document changes shape (ADR-0028).
    */
   articulations?: Articulation[];
   /**
@@ -227,10 +227,19 @@ export interface Lyric {
   extend?: true;
 }
 
-export type Articulation = 'staccato' | 'accent' | 'marcato';
+export type Articulation = 'staccato' | 'accent' | 'marcato' | 'scoop' | 'plop' | 'fall' | 'doit';
 
-/** In the order they stack away from the notehead: staccato nearest, marcato furthest. */
-export const ARTICULATIONS: readonly Articulation[] = ['staccato', 'accent', 'marcato'];
+/** The marks that stack over or under the notehead, in the order they stack: staccato nearest, marcato furthest. */
+export const STACKED_ARTICULATIONS: readonly Articulation[] = ['staccato', 'accent', 'marcato'];
+
+/**
+ * The jazz articulations (SIB2-309) that sit beside the head instead: a scoop or plop leads into the note (left),
+ * a fall or doit leaves it (right). They take no room above or below, and several can share a note.
+ */
+export const SIDE_ARTICULATIONS: readonly Articulation[] = ['scoop', 'plop', 'fall', 'doit'];
+
+/** Every articulation, stacked marks first; a note's list is kept in this order. */
+export const ARTICULATIONS: readonly Articulation[] = [...STACKED_ARTICULATIONS, ...SIDE_ARTICULATIONS];
 
 /** A first-class object, not an implied gap — metric validity depends on it (ADR-0013). */
 export interface Rest {

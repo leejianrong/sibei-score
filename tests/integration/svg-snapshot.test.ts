@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { lyricsChart, lyricsStavesChart, dynamicsChart, dynamicsStavesChart, navigationChart, clefChangeChart, fermatasStavesChart, ottavaStavesChart, drumChart, aabaChart, articulationsChart, clefsAndKeysChart, everyGlyphChart, fullBandChart, instrumentNamesChart, pageSetupChart, grandStaffChart, leadBassChart, longFormChart, staffFurnitureChart, twoVoiceChart, voiceCollisionsChart, nastyChart, marksChart, graceNotesChart, pianoChordsChart, stackedChordsChart, reviewChart, slurChart, titleBlockChart, untitledChart } from '@sibei/fixtures';
+import { lyricsChart, lyricsStavesChart, dynamicsChart, dynamicsStavesChart, navigationChart, clefChangeChart, fermatasStavesChart, ottavaStavesChart, drumChart, aabaChart, articulationsChart, jazzArticulationsChart, clefsAndKeysChart, everyGlyphChart, fullBandChart, instrumentNamesChart, pageSetupChart, grandStaffChart, leadBassChart, longFormChart, staffFurnitureChart, twoVoiceChart, voiceCollisionsChart, nastyChart, marksChart, graceNotesChart, pianoChordsChart, stackedChordsChart, reviewChart, slurChart, titleBlockChart, untitledChart } from '@sibei/fixtures';
 import type { Score } from '@sibei/model';
 import { renderScoreToSvg } from '@sibei/pdf';
 import { describe, expect, it } from 'vitest';
@@ -122,6 +122,11 @@ describe('rendered SVG', () => {
     // SIB2-179: staccato, accent and marcato above and below by stem, stacked, on beamed notes and
     // off the staff, with a fermata over a marked note's neighbour.
     snapshotScore(articulationsChart(), 'articulations');
+  });
+
+  it('matches the committed snapshot for the jazz articulations chart', () => {
+    // SIB2-309: scoop and plop leading into a head, fall and doit leaving it, alone and paired.
+    snapshotScore(jazzArticulationsChart(), 'jazz-articulations');
   });
 
   it('matches the committed snapshot for the untitled chart', () => {

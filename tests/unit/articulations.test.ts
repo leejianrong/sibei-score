@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { applyOperation, replay, OperationError } from '@sibei/api';
 import type { Operation } from '@sibei/api';
 import { musicXmlToScore, scoreToMusicXml } from '@sibei/codec';
-import { articulationsChart } from '@sibei/fixtures';
+import { articulationsChart, jazzArticulationsChart } from '@sibei/fixtures';
 import { projectScore, barViews } from '@sibei/model';
 import type { Score } from '@sibei/model';
 import { renderScoreToSvg } from '@sibei/pdf';
@@ -53,8 +53,8 @@ describe('articulations on note.add and note.set', () => {
 
   it('refuses a name that is not a mark', () => {
     const base = run([create, add()]).score;
-    expect(() => applyOperation(base, set(['fall']))).toThrow(OperationError);
-    expect(() => applyOperation(base, set(['fall']))).toThrow(/not an articulation/);
+    expect(() => applyOperation(base, set(['tenuto']))).toThrow(OperationError);
+    expect(() => applyOperation(base, set(['tenuto']))).toThrow(/not an articulation/);
   });
 
   it('shows as :stac :acc :mar in the text projection', () => {
@@ -83,6 +83,27 @@ describe('articulation drawing and MusicXML', () => {
     const back = musicXmlToScore(xml, { id: 'chart' });
     expect(marks(back.score)).toEqual(['staccato', 'accent', 'marcato']);
     expect(back.warnings).toEqual([]);
+  });
+
+  it('draws the jazz marks beside the head, one lead-in and one tail at most, and keeps them in order', () => {
+    const svg = renderScoreToSvg(jazzArticulationsChart())
+      .map((page) => page.svg)
+      .join('');
+    expect(svg.match(/se-brassScoop/g)).toHaveLength(3);
+    expect(svg.match(/se-brassPlop/g)).toHaveLength(3);
+    expect(svg.match(/se-brassFallLipShort/g)).toHaveLength(4);
+    expect(svg.match(/se-brassDoitShort/g)).toHaveLength(4);
+    expect(marks(run([create, add(['doit', 'staccato', 'scoop'])]).score)).toEqual(['staccato', 'scoop', 'doit']);
+  });
+
+  it('round-trips the jazz marks as scoop, plop, falloff and doit, and shows them in the projection', () => {
+    const { score } = run([create, add(['scoop', 'plop', 'fall', 'doit'])]);
+    const xml = scoreToMusicXml(score);
+    for (const tag of ['<scoop/>', '<plop/>', '<falloff/>', '<doit/>']) expect(xml).toContain(tag);
+    const back = musicXmlToScore(xml, { id: 'chart' });
+    expect(marks(back.score)).toEqual(['scoop', 'plop', 'fall', 'doit']);
+    expect(back.warnings).toEqual([]);
+    expect(projectScore(score)).toContain('c5/4:scoop:plop:fall:doit');
   });
 
   it('says so when a file carries an articulation it cannot keep', () => {

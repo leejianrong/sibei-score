@@ -52,3 +52,42 @@ export function articulationsChart(): Score {
   if (held !== undefined) held.fermata = true;
   return makeScore({ id: 'articulations-chart', title: 'Articulations', composer: 'Proof chart', bars });
 }
+
+/**
+ * The jazz articulation proofing chart (SIB2-309): scoop, plop, fall and doit beside the head.
+ *
+ * - bar 1: each of the four alone on a quarter note in the staff, with a chord symbol over the bar
+ * - bar 2: a lead-in and a tail on one note, a doit on a high note and a fall on a low one (the curl leaves the staff)
+ * - bar 3: marks on eighths, so the room they reserve is seen against the beams, and a staccato beside a fall
+ */
+export function jazzArticulationsChart(): Score {
+  const ids = createIdFactory();
+  const make = (spec: BarSpec): BarBuilder => new BarBuilder(ids, spec);
+  const bars: BarView[] = [
+    make({ number: 1 }).chord(1, 'Dm7', 480).note('A4', dur(4)).note('B4', dur(4)).note('C5', dur(4)).note('D5', dur(4)).build(),
+    make({ number: 2 }).chord(1, 'G7', 480).note('E5', dur(4)).note('A5', dur(4)).note('C4', dur(4)).note('F4', dur(4)).build(),
+    make({ number: 3, endBarline: 'final' })
+      .chord(1, 'Cmaj7', 480)
+      .note('E5', dur(8)).note('D5', dur(8)).note('E5', dur(8)).note('G5', dur(8))
+      .note('C5', dur(4)).note('C5', dur(4))
+      .build(),
+  ];
+  const mark = (bar: number, n: number, marks: Articulation[]): void => {
+    const item: BarItem | undefined = bars[bar - 1]?.items[n - 1];
+    if (item === undefined || item.kind !== 'note') throw new Error(`no note bar${bar}.n${n}`);
+    item.articulations = marks;
+  };
+  mark(1, 1, ['scoop']);
+  mark(1, 2, ['plop']);
+  mark(1, 3, ['fall']);
+  mark(1, 4, ['doit']);
+  mark(2, 1, ['scoop', 'fall']);
+  mark(2, 2, ['doit']);
+  mark(2, 3, ['fall']);
+  mark(2, 4, ['plop', 'doit']);
+  mark(3, 1, ['scoop']);
+  mark(3, 3, ['plop']);
+  mark(3, 4, ['doit']);
+  mark(3, 5, ['staccato', 'fall']);
+  return makeScore({ id: 'jazz-articulations-chart', title: 'Jazz articulations', composer: 'Proof chart', bars });
+}

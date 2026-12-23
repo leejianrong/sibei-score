@@ -145,6 +145,10 @@ const GLYPHS: readonly string[] = [
   'articAccentBelow',
   'articMarcatoAbove',
   'articMarcatoBelow',
+  'brassFallLipShort',
+  'brassDoitShort',
+  'brassScoop',
+  'brassPlop',
   ...Array.from({ length: 10 }, (_, digit) => `timeSig${digit}`),
   ...Array.from({ length: 10 }, (_, digit) => `tuplet${digit}`),
 ];

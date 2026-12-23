@@ -4,6 +4,7 @@ import { PAGE_NUMBER_FORMATS, PAGE_NUMBER_POSITIONS, PAPER_SIZES } from '@sibei/
 import type { PageNumberSettings, Paper } from '@sibei/layout';
 import type {
   AccidentalDisplay,
+  Articulation,
   Clef,
   Clip,
   Duration,
@@ -490,7 +491,7 @@ export interface NoteSetPayload {
   /** Pin the spelling so it survives a transpose (ADR-0017). V6e. */
   spellingPinned?: boolean;
   tie?: 'none' | 'start' | 'stop' | 'both';
-  articulations?: ('staccato' | 'accent' | 'marcato')[];
+  articulations?: Articulation[];
 }
 
 export interface RestAddPayload {

@@ -119,10 +119,10 @@ const USAGE = `sbscore — a jazz lead sheet, from the command line
               [--instrument-names on|off]   print each part's name at the left of its staves (short names after the first system)
   sbscore page set <id> [--margins MM] [--margin-top|--margin-right|--margin-bottom|--margin-left MM]
               [--staff-size MM] [--system-gap MM]   page setup in millimetres; an empty value restores the default
-  sbscore note add <id> <address> --pitch Eb5 --dur 8 [--accidental auto|show|hide|paren] [--spell] [--artic staccato,accent,marcato]
+  sbscore note add <id> <address> --pitch Eb5 --dur 8 [--accidental auto|show|hide|paren] [--spell] [--artic staccato,accent,marcato,scoop,plop,fall,doit]
   sbscore note add <id> <address> --drum snare --dur 8 [--head x|diamond|circle-x|normal]   a drum, on a percussion staff
   sbscore note set <id> <address> [--pitch Eb5] [--dur 8] [--tie start|stop|both|none] [--accidental auto|show|hide|paren] [--spell|--unspell]
-              [--artic staccato,accent,marcato|none]   marks over or under the head, by stem
+              [--artic staccato,accent,marcato,scoop,plop,fall,doit|none]   marks by the head (stacked) or beside it (jazz)
               [--drum NAME|none] [--head x|diamond|circle-x|normal|default]   a drum, on a percussion staff
   sbscore note rm  <id> <address>   (bar3.n2.Eb5 names one pitch of a chord; note add onto a held onset stacks a chord)
   sbscore note move <id> <address> --to s2[.v1]   re-home a note, chord or one pitch (bar3.n2.E4) on another staff, same time

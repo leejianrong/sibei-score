@@ -32,6 +32,10 @@
     { label: 'Staccato', marks: ['staccato'] },
     { label: 'Accent', marks: ['accent'] },
     { label: 'Marcato', marks: ['marcato'] },
+    { label: 'Scoop', marks: ['scoop'] },
+    { label: 'Plop', marks: ['plop'] },
+    { label: 'Fall', marks: ['fall'] },
+    { label: 'Doit', marks: ['doit'] },
     { label: 'No marks', marks: [] },
   ];
 
