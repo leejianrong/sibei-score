@@ -41,6 +41,8 @@ const REST_WIDTH = 24;
 const ACCIDENTAL_WIDTH = 14;
 const DOT_WIDTH = 6;
 const GRACE_WIDTH = 16;
+/** A jazz scoop/plop (before the head) or fall/doit (after it) is about 1.2 staff spaces wide (SIB2-309). */
+const SIDE_MARK_WIDTH = 13;
 const CHORD_CHARACTER_WIDTH = 7;
 const CHORD_GAP = 14;
 /** A lyric syllable's room, estimated like a chord's: half an em per character at `LYRIC_SIZE`, and a gap to the next (SIB2-273). */
@@ -107,7 +109,7 @@ export function estimateBarWidth(score: Score, bar: BarView, prefix: BarPrefix):
     }
     const keyAlter = keyAccidentals.get(item.pitch.step) ?? 0;
     const drawsAccidental = item.accidental === 'show' || item.accidental === 'parens' || item.pitch.alter !== keyAlter;
-    const base = NOTE_WIDTH + (drawsAccidental ? ACCIDENTAL_WIDTH : 0) + item.duration.dots * DOT_WIDTH + graceWidth(item, keyAccidentals, GRACE_WIDTH, ACCIDENTAL_WIDTH / 2) + chordExtra(item, keyAccidentals, NOTE_WIDTH, ACCIDENTAL_WIDTH);
+    const base = NOTE_WIDTH + (drawsAccidental ? ACCIDENTAL_WIDTH : 0) + item.duration.dots * DOT_WIDTH + graceWidth(item, keyAccidentals, GRACE_WIDTH, ACCIDENTAL_WIDTH / 2) + sideMarkWidth(item, SIDE_MARK_WIDTH) + chordExtra(item, keyAccidentals, NOTE_WIDTH, ACCIDENTAL_WIDTH);
     // A column is at least as wide as its widest syllable, so a bar of words is given room to be sung (SIB2-273).
     const sung = Math.max(0, ...(item.lyrics ?? []).map((lyric) => lyric.text.length * LYRIC_CHARACTER_WIDTH + LYRIC_GAP_WIDTH));
     notes += Math.max(base, sung);
@@ -133,6 +135,7 @@ const RIGID_REST = 19;
 const RIGID_ACCIDENTAL = 12;
 const RIGID_DOT = 5;
 const RIGID_GRACE = 13;
+const RIGID_SIDE_MARK = 11;
 const RIGID_PADDING = 28;
 
 export function rigidBarWidth(score: Score, bar: BarView, prefix: BarPrefix): number {
@@ -145,7 +148,7 @@ export function rigidBarWidth(score: Score, bar: BarView, prefix: BarPrefix): nu
     }
     const keyAlter = keyAccidentals.get(item.pitch.step) ?? 0;
     const drawsAccidental = item.accidental === 'show' || item.accidental === 'parens' || item.pitch.alter !== keyAlter;
-    width += RIGID_NOTE + (drawsAccidental ? RIGID_ACCIDENTAL : 0) + item.duration.dots * RIGID_DOT + graceWidth(item, keyAccidentals, RIGID_GRACE, RIGID_ACCIDENTAL / 2) + chordExtra(item, keyAccidentals, RIGID_NOTE, RIGID_ACCIDENTAL);
+    width += RIGID_NOTE + (drawsAccidental ? RIGID_ACCIDENTAL : 0) + item.duration.dots * RIGID_DOT + graceWidth(item, keyAccidentals, RIGID_GRACE, RIGID_ACCIDENTAL / 2) + sideMarkWidth(item, RIGID_SIDE_MARK) + chordExtra(item, keyAccidentals, RIGID_NOTE, RIGID_ACCIDENTAL);
   }
   return prefixWidth(score, prefix) + width;
 }
@@ -339,4 +342,12 @@ function graceWidth(
     width += perGrace + (departs ? accidental : 0);
   }
   return width;
+}
+
+/** Room for a note's jazz marks (SIB2-309): `each` for a lead-in (scoop, plop) and again for a tail (fall, doit). */
+function sideMarkWidth(item: Note, each: number): number {
+  const marks = item.articulations ?? [];
+  const lead = marks.includes('scoop') || marks.includes('plop');
+  const tail = marks.includes('fall') || marks.includes('doit');
+  return (lead ? each : 0) + (tail ? each : 0);
 }

@@ -29,7 +29,7 @@ import type { VoiceSelect } from './staves.js';
  */
 
 /** How `show` prints each mark, after a colon. */
-const ARTICULATION_SHORT = { staccato: 'stac', accent: 'acc', marcato: 'mar' } as const;
+const ARTICULATION_SHORT = { staccato: 'stac', accent: 'acc', marcato: 'mar', scoop: 'scoop', plop: 'plop', fall: 'fall', doit: 'doit' } as const;
 
 /** Bars per row. The printed layout's grid (ADR-0015). */
 const BARS_PER_ROW = 4;

@@ -4,7 +4,7 @@ import type { MusicFontData } from '../font.js';
  * GENERATED FILE — do not edit. Regenerate with `pnpm vendor:fonts`.
  *
  * A slice of Petaluma 1.065: the metrics the engraver
- * anchors to, and the outlines of the 77 glyphs it draws.
+ * anchors to, and the outlines of the 81 glyphs it draws.
  * Petaluma is SIL OFL 1.1 — see packages/engrave/NOTICE.md. Source:
  * petaluma-1.065, outlines from the OTF, via opentype.js.
  *
@@ -643,6 +643,42 @@ export const PETALUMA = {
       anchors: {},
       path:
         'M179 -326 C192 -333 199 -320 206 -312 C214 -304 220 -295 228 -287 C273 -238 318 -190 357 -136 C378 -107 387 -73 395 -39 C399 -24 390 -14 377 -14 C374 -14 370 -14 367 -16 C355 -20 346 -27 338 -37 C298 -87 262 -139 219 -187 C214 -177 211 -168 205 -159 C171 -105 125 -60 85 -10 C79 -3 72 0 65 0 C57 0 49 -4 42 -9 C17 -28 5 -56 0 -86 C0 -102 7 -115 16 -127 C58 -184 115 -229 149 -293 C150 -298 153 -303 156 -307 L156 -308 C160 -317 167 -322 175 -323',
+    },
+    brassFallLipShort: {
+      codepoint: 'U+E5D7',
+      advance: 1.192,
+      bBoxSW: [0, -1.376],
+      bBoxNE: [1.192, 0.26],
+      anchors: {},
+      path:
+        'M275 -344 C286 -338 290 -329 292 -320 C297 -302 298 -284 298 -265 C298 -253 297 -241 296 -229 C285 -145 247 -72 198 -4 C166 41 120 65 68 65 C55 65 40 64 27 60 C14 56 0 51 0 34 L0 -36 C0 -43 1 -48 7 -48 C9 -48 11 -48 14 -47 C31 -41 46 -39 61 -39 C108 -39 148 -66 181 -111 C231 -180 265 -256 275 -344',
+    },
+    brassDoitShort: {
+      codepoint: 'U+E5D4',
+      advance: 1.084,
+      bBoxSW: [0, -0.2],
+      bBoxNE: [1.084, 1.328],
+      anchors: {},
+      path:
+        'M9 -50 C14 -50 22 -47 35 -43 C149 -1 217 82 253 194 C263 225 271 255 271 287 C271 295 270 304 269 313 C268 320 268 332 261 332 C253 332 246 325 243 315 C238 294 232 272 224 251 C192 166 140 98 53 66 C-1 46 7 51 0 -12 C0 -14 0 -16 1 -19 C1 -42 1 -50 9 -50',
+    },
+    brassScoop: {
+      codepoint: 'U+E5D0',
+      advance: 1.248,
+      bBoxSW: [-0.0017777777777777779, -1.56],
+      bBoxNE: [1.248, 0.112],
+      anchors: {},
+      path:
+        'M0 -390 C119 -350 213 -286 273 -178 C299 -131 312 -80 312 -27 C312 -18 312 -10 311 -1 C310 10 311 28 301 28 C285 28 286 10 283 -2 C280 -16 279 -32 275 -46 C240 -169 145 -234 31 -276 C9 -284 1 -294 0 -313 C-1 -337 0 -361 0 -390',
+    },
+    brassPlop: {
+      codepoint: 'U+E5E0',
+      advance: 1.156,
+      bBoxSW: [-0.0010118863916448685, -0.08],
+      bBoxNE: [1.156, 1.60030050188443],
+      anchors: {},
+      path:
+        'M270 -20 C284 -1 289 19 289 39 C289 50 287 62 285 73 C267 174 220 262 154 340 C121 379 81 400 29 400 C10 401 1 392 0 374 C0 361 1 347 1 333 C1 328 1 324 0 319 C-2 299 8 294 25 293 C49 292 73 286 94 272 C155 231 190 170 220 106 C239 66 252 25 270 -20',
     },
     timeSig0: {
       codepoint: 'U+E080',

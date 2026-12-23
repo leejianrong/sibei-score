@@ -816,7 +816,7 @@ class PartReader {
     }
   }
 
-  /** `<articulations>` in `<notations>`: staccato, accent and the strong accent (our marcato); others are noted and dropped. */
+  /** `<articulations>` in `<notations>`: staccato, accent, the strong accent (our marcato), scoop, plop, doit and falloff (our fall); others are noted and dropped. */
   private readArticulations(notations: XmlElement): Articulation[] {
     const found = new Set<Articulation>();
     for (const group of childElements(notations, 'articulations')) {
@@ -824,7 +824,9 @@ class PartReader {
         if (mark.name === 'staccato') found.add('staccato');
         else if (mark.name === 'accent') found.add('accent');
         else if (mark.name === 'strong-accent') found.add('marcato');
-        else this.note(`the articulation <${mark.name}> was dropped: only staccato, accent and marcato are kept`);
+        else if (mark.name === 'scoop' || mark.name === 'plop' || mark.name === 'doit') found.add(mark.name);
+        else if (mark.name === 'falloff') found.add('fall');
+        else this.note(`the articulation <${mark.name}> was dropped: only staccato, accent, marcato, scoop, plop, fall and doit are kept`);
       }
     }
     return ARTICULATIONS.filter((mark) => found.has(mark));
