@@ -49,6 +49,8 @@
   import { absoluteTime, displayKey, formatBarRanges, paperLabel } from '../lib/format.js';
   import { boxFor, findItem, hitMargin, hitTest, loadFont, pageItemBoxes } from '../lib/hit-test.js';
   import type { Point } from '../lib/hit-test.js';
+  import { dragOps, dragWords, planDrag } from '../lib/drag.js';
+  import type { DragPlan } from '../lib/drag.js';
   import { beatSlotAt, chordAt, pageChordBoxes } from '../lib/chord-hit.js';
   import type { ChordBox } from '../lib/chord-hit.js';
   import { barAt, barBoxFor, pageBarBoxes } from '../lib/bar-hit.js';
@@ -1107,6 +1109,43 @@
     if (score === null || !editable) return;
     deselect();
     extraIds = itemsInStaff(score, activeLane.staff);
+  }
+
+  // Dragging a note (SIB2-307): grab a notehead, drop it on another beat to move it (one batch, one undo) or stay on its beat
+  // and drag up or down to re-pitch it. The planning and the ops are `lib/drag.ts`; this holds the gesture's state.
+  let drag = $state<{ pageIndex: number; anchor: Id; ids: Id[]; start: Point; plan: DragPlan } | null>(null);
+  const dragPreview = $derived.by(() => {
+    if (drag === null || drag.plan.kind === 'none') return null;
+    return { pageIndex: drag.pageIndex, box: drag.plan.ghost, kind: drag.plan.kind };
+  });
+
+  function handleDragStart(pageIndex: number, point: Point): boolean {
+    if (saving || !editable || noteInput !== null || score === null) return false;
+    const page = pages[pageIndex];
+    if (page === undefined) return false;
+    // Straight on a notehead only, so the slop that eases a click never turns a press on a bar into a drag. A rest stays put.
+    const hit = hitTest(pageItemBoxes(page.layout, musicFont), point, 0);
+    if (hit === null || hit.kind !== 'note') return false;
+    drag = { pageIndex, anchor: hit.id, ids: pickedIds.includes(hit.id) ? [...pickedIds] : [hit.id], start: point, plan: { kind: 'none' } };
+    return true;
+  }
+
+  function handleDragMove(pageIndex: number, point: Point): void {
+    const page = pages[pageIndex];
+    if (drag === null || score === null || page === undefined) return;
+    drag.plan = planDrag({ score, page: page.layout, boxes: pageItemBoxes(page.layout, musicFont), anchor: drag.anchor, start: drag.start, now: point });
+  }
+
+  async function handleDragEnd(_pageIndex: number, _point: Point, commit: boolean, moved: boolean): Promise<void> {
+    const done = drag;
+    drag = null;
+    if (done === null || score === null || !commit || !moved || done.plan.kind === 'none') return;
+    const operations = dragOps(score, done.ids, done.anchor, done.plan);
+    if (operations.length === 0) return;
+    // A pitch drag keeps the notes picked (a second drag carries on); a move makes new notes, so nothing stays picked.
+    if (done.plan.kind === 'pitch' && !pickedIds.includes(done.anchor)) selectItem(done.anchor);
+    const ok = await runOps(operations, done.plan.kind === 'pitch');
+    if (ok) announce(dragWords(done.plan, done.ids.length));
   }
 
   /** In note input a click only moves the caret: onto a note (typing then overwrites it) or to the end of a bar's music. */
@@ -2422,6 +2461,10 @@
             hoverItem={hoverItem}
             onselect={handleSheetClick}
             onhover={handleSheetHover}
+            ondragstart={handleDragStart}
+            ondragmove={handleDragMove}
+            ondragend={handleDragEnd}
+            {dragPreview}
           />
         </div>
       </div>
