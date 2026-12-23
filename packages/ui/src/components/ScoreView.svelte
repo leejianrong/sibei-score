@@ -1628,6 +1628,7 @@
     }
     if (target.kind === 'selection') {
       if (!editable) announce('Switch the part to concert pitch to edit');
+      else if (pickedIds.length === 0 && barSel === null && chordSel === null) announce(target.hint);
       else if (!revealSelected()) announce(target.hint);
       return;
     }
