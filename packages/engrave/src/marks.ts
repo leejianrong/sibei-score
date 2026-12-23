@@ -1,4 +1,4 @@
-import { ARTICULATIONS } from '@sibei/model';
+import { STACKED_ARTICULATIONS } from '@sibei/model';
 import type { Articulation } from '@sibei/model';
 import { FERMATA_BASE, FERMATA_GAP } from '@sibei/layout';
 import type { MusicFont, MusicGlyphName } from './font.js';
@@ -53,7 +53,7 @@ const ARTICULATION_GAP = units(0.3);
 /** A notehead is a staff space tall, so its edge is half a space off its centre. */
 const HEAD_HALF = units(0.5);
 
-const MARK_GLYPHS: Record<Articulation, { above: MusicGlyphName; below: MusicGlyphName }> = {
+const MARK_GLYPHS: Record<'staccato' | 'accent' | 'marcato', { above: MusicGlyphName; below: MusicGlyphName }> = {
   staccato: { above: 'articStaccatoAbove', below: 'articStaccatoBelow' },
   accent: { above: 'articAccentAbove', below: 'articAccentBelow' },
   marcato: { above: 'articMarcatoAbove', below: 'articMarcatoBelow' },
@@ -83,9 +83,9 @@ export function articulations(font: MusicFont, anchor: ArticulationAnchor): SvgE
   const out: SvgElement[] = [];
   let edge = anchor.y + sign * (HEAD_HALF + ARTICULATION_GAP);
   let first = true;
-  for (const mark of ARTICULATIONS) {
-    if (!anchor.marks.includes(mark)) continue;
-    const name = MARK_GLYPHS[mark][above ? 'above' : 'below'];
+  for (const mark of STACKED_ARTICULATIONS) {
+    if (!anchor.marks.includes(mark) || !(mark in MARK_GLYPHS)) continue;
+    const name = MARK_GLYPHS[mark as keyof typeof MARK_GLYPHS][above ? 'above' : 'below'];
     const box = font.box(name);
     const height = Math.abs(box.height);
     if (first) {
@@ -101,5 +101,55 @@ export function articulations(font: MusicFont, anchor: ArticulationAnchor): SvgE
     out.push(font.element(name, anchor.x + anchor.width / 2 - font.width(name) / 2, edge));
     edge += sign * (height + ARTICULATION_GAP);
   }
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// Jazz articulations (SIB2-309)
+// ---------------------------------------------------------------------------
+
+/** Air between a notehead's edge and the start of a scoop/plop, or the end of a fall/doit. */
+const SIDE_MARK_GAP = units(0.25);
+
+const SIDE_GLYPHS: Record<'scoop' | 'plop' | 'fall' | 'doit', MusicGlyphName> = {
+  scoop: 'brassScoop',
+  plop: 'brassPlop',
+  fall: 'brassFallLipShort',
+  doit: 'brassDoitShort',
+};
+
+/** The mark that leads into a note (scoop before plop) and the one that leaves it (fall before doit), if it has them. */
+export function sideMarkGlyphs(marks: readonly Articulation[] | undefined): { lead: MusicGlyphName | null; tail: MusicGlyphName | null } {
+  const found = (...names: ('scoop' | 'plop' | 'fall' | 'doit')[]): MusicGlyphName | null => {
+    const name = names.find((candidate) => marks?.includes(candidate) === true);
+    return name === undefined ? null : SIDE_GLYPHS[name];
+  };
+  return { lead: found('scoop', 'plop'), tail: found('fall', 'doit') };
+}
+
+/** Room a note's lead-in mark takes before its leftmost ink, and its tail mark after its rightmost (SIB2-309). */
+export function sideMarkRoom(font: MusicFont, marks: readonly Articulation[] | undefined): { lead: number; tail: number } {
+  const { lead, tail } = sideMarkGlyphs(marks);
+  return {
+    lead: lead === null ? 0 : font.width(lead) + SIDE_MARK_GAP,
+    tail: tail === null ? 0 : font.width(tail) + SIDE_MARK_GAP,
+  };
+}
+
+/**
+ * A scoop or plop leads into the note from the left of its leftmost ink (`leadX`, the room spacing reserved) and a
+ * fall or doit leaves it to the right of its rightmost (`tailX`), each glyph's origin on the head's own height: SMuFL
+ * draws a scoop and a plop ending at their origin's baseline, and a fall and a doit starting from it, so no vertical
+ * nudging is needed. A note keeps one of each side, the first in `scoop, plop` and `fall, doit` order.
+ */
+export function sideMarks(
+  font: MusicFont,
+  marks: readonly Articulation[],
+  place: { leadX: number; tailX: number; y: number },
+): SvgElement[] {
+  const { lead, tail } = sideMarkGlyphs(marks);
+  const out: SvgElement[] = [];
+  if (lead !== null) out.push(font.element(lead, place.leadX, place.y));
+  if (tail !== null) out.push(font.element(tail, place.tailX + SIDE_MARK_GAP, place.y));
   return out;
 }

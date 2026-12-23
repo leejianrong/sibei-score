@@ -99,6 +99,10 @@ export type MusicGlyphName =
   | 'articAccentBelow'
   | 'articMarcatoAbove'
   | 'articMarcatoBelow'
+  | 'brassFallLipShort'
+  | 'brassDoitShort'
+  | 'brassScoop'
+  | 'brassPlop'
   | `timeSig${Digit}`
   | `tuplet${Digit}`;
 
