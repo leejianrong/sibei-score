@@ -90,6 +90,10 @@
   import type { ArrowStep, SelectionEdit } from '../lib/selection.js';
   import ShortcutsOverlay from './ShortcutsOverlay.svelte';
   import { chartActionFor } from '../lib/keymap.js';
+  import type { ChartAction } from '../lib/keymap.js';
+  import type { Command } from '../lib/commands.js';
+  import { registerChartHost } from '../lib/palette-host.js';
+  import { revealPanel, revealSelected } from '../lib/reveal.js';
   import { deletedWords, describeBar, describeChord, describeItem, describeMany } from '../lib/announce.js';
   import { GHOST_ID, actionForKey, caretAtItem, caretLabel, ghostScore, inputContext, startInput, stepInput } from '../lib/note-input.js';
   import type { InputAction, InputState } from '../lib/note-input.js';
@@ -1566,6 +1570,83 @@
   });
 
   /**
+   * What a chart-level action does (SIB2-268, SIB2-308). The key handler below calls it with the event, the command
+   * palette with none; both have already checked the chart is editable and not saving.
+   */
+  function performAction(action: ChartAction, event: KeyboardEvent | null): void {
+    if (score === null) return;
+    if (action.startsWith('voice-')) {
+      if (!multiLane) return;
+      const voice = voiceForKey(score, activeLane, action.slice('voice-'.length));
+      if (voice === null) return;
+      event?.preventDefault();
+      laneChoice = { staff: activeLane.staff, voice };
+      return;
+    }
+    switch (action) {
+      case 'note-input':
+        event?.preventDefault();
+        startNoteInput();
+        return;
+      case 'select-all':
+        event?.preventDefault();
+        selectAllInStaff();
+        return;
+      case 'delete':
+        if (pickedIds.length > 0) {
+          event?.preventDefault();
+          void handleSelectionEdit({ type: 'delete' });
+        } else if (chordSel !== null && chordSel.mode === 'edit') {
+          event?.preventDefault();
+          void handleChordRemove();
+        }
+        return;
+      case 'deselect':
+        if (pickedIds.length > 0 || barSel !== null || chordSel !== null) {
+          deselect();
+          announce('Selection cleared');
+        }
+        return;
+      case 'next':
+      case 'prev':
+      case 'next-bar':
+      case 'prev-bar':
+      case 'up':
+      case 'down':
+        event?.preventDefault();
+        moveSelection(action);
+        return;
+    }
+  }
+
+  /** A command chosen in the palette, run on this chart (SIB2-308). Says why when it cannot be, like a refused key would not. */
+  function runCommand(command: Command): void {
+    const target = command.target;
+    if (target.kind === 'panel') {
+      if (!revealPanel(target.panel)) announce(`The ${target.panel} panel is not shown for this chart`);
+      return;
+    }
+    if (target.kind === 'selection') {
+      if (!editable) announce('Switch the part to concert pitch to edit');
+      else if (pickedIds.length === 0 && barSel === null && chordSel === null) announce(target.hint);
+      else if (!revealSelected()) announce(target.hint);
+      return;
+    }
+    if (target.kind !== 'action') return;
+    const action = target.action;
+    if (action === 'help') showShortcuts = !showShortcuts;
+    else if (action === 'undo' || action === 'redo') {
+      if (editable) void runMove(action);
+      else announce('Switch the part to concert pitch to edit');
+    } else if (action === 'play') togglePlay();
+    else if (noteInput !== null) announce('Leave note input first (Esc)');
+    else if (!editable || saving) announce(saving ? 'Saving, try again in a moment' : 'Switch the part to concert pitch to edit');
+    else performAction(action, null);
+  }
+
+  $effect(() => registerChartHost({ run: runCommand }));
+
+  /**
    * Every key of the score view goes through the one table in `../lib/keymap.ts` (SIB2-268), which is also what the `?`
    * overlay prints: undo/redo, the note-input switch, the voice digits, and the selection keys (arrows, Delete, Escape,
    * select-all). While note input is open the table claims only undo, redo and `?`; every other key is the mode's
@@ -1607,48 +1688,7 @@
       if (action === null || !editable || saving) return;
       // A focused control owns its own keys: a select's arrows, a button's Delete, a link's Enter.
       if (control) return;
-      switch (action) {
-        case 'note-input':
-          event.preventDefault();
-          startNoteInput();
-          return;
-        case 'voice': {
-          if (!multiLane) return;
-          const voice = voiceForKey(score, activeLane, event.key);
-          if (voice === null) return;
-          event.preventDefault();
-          laneChoice = { staff: activeLane.staff, voice };
-          return;
-        }
-        case 'select-all':
-          event.preventDefault();
-          selectAllInStaff();
-          return;
-        case 'delete':
-          if (pickedIds.length > 0) {
-            event.preventDefault();
-            void handleSelectionEdit({ type: 'delete' });
-          } else if (chordSel !== null && chordSel.mode === 'edit') {
-            event.preventDefault();
-            void handleChordRemove();
-          }
-          return;
-        case 'deselect':
-          if (pickedIds.length > 0 || barSel !== null || chordSel !== null) {
-            deselect();
-            announce('Selection cleared');
-          }
-          return;
-        case 'next':
-        case 'prev':
-        case 'next-bar':
-        case 'prev-bar':
-        case 'up':
-        case 'down':
-          event.preventDefault();
-          moveSelection(action);
-          return;
-      }
+      performAction(action, event);
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
