@@ -14,6 +14,7 @@
   import AccountSettings from './components/AccountSettings.svelte';
   import DeviceApproval from './components/DeviceApproval.svelte';
   import AudioJobs from './components/AudioJobs.svelte';
+  import CommandPalette from './components/CommandPalette.svelte';
   import LibraryView from './components/LibraryView.svelte';
   import McpConsent from './components/McpConsent.svelte';
   import ScoreView from './components/ScoreView.svelte';
@@ -22,6 +23,7 @@
   import TokenList from './components/TokenList.svelte';
   import TopBar from './components/TopBar.svelte';
   import { onSessionEnded, signOut, signOutEverywhere } from './lib/api.js';
+  import { chartActionFor } from './lib/keymap.js';
   import { ACCOUNT, hashOf, LIBRARY, routeOf, TOKENS } from './lib/routing.js';
   import type { Route } from './lib/routing.js';
   import { afterUnauthenticated, CHECKING, loadSession, takeReturn } from './lib/session.js';
@@ -53,6 +55,15 @@
   }
 
   window.addEventListener('hashchange', sync);
+
+  // The command palette (SIB2-308) opens from every page once there is an app to search (not behind the gate).
+  let paletteOpen = $state(false);
+  window.addEventListener('keydown', (event) => {
+    if (session.phase === 'checking' || session.phase === 'signed-out') return;
+    if (chartActionFor(event, true) !== 'palette') return;
+    event.preventDefault();
+    paletteOpen = !paletteOpen;
+  });
 
   onMount(() => {
     const stop = onSessionEnded(() => (session = afterUnauthenticated(session)));
@@ -118,6 +129,10 @@
 
 {#if session.phase === 'ended'}
   <SessionBanner />
+{/if}
+
+{#if paletteOpen}
+  <CommandPalette onclose={() => (paletteOpen = false)} />
 {/if}
 
 {#if session.phase === 'signed-out'}
