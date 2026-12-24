@@ -21,6 +21,7 @@
    * The selection box is drawn as a sibling overlay, positioned in percentage space over the
    * same sheet, so it can never edit — and can never desync from — the engraver's own markup.
    */
+  import { DRAG_THRESHOLD_PX } from '../lib/drag.js';
   import type { RenderedPage } from '../lib/render.js';
 
   export interface Point {
@@ -64,9 +65,20 @@
     onselect?: (pageIndex: number, point: Point, extend: boolean, additive: boolean, pxPerUnit?: number) => void;
     /** The pointer moving over (or leaving, with `null`) a sheet, in that page's layout units. */
     onhover?: (pageIndex: number, point: Point | null, pxPerUnit?: number) => void;
+    /**
+     * A press on a sheet (SIB2-307): return true to arm a drag from it. Mouse and pen only, so a finger still scrolls.
+     * The drag becomes real once the pointer has travelled `DRAG_THRESHOLD_PX`; before that, `ondragend` says so
+     * (`moved` false) and the click is the sheet's own.
+     */
+    ondragstart?: (pageIndex: number, point: Point, pxPerUnit?: number) => boolean;
+    ondragmove?: (pageIndex: number, point: Point, pxPerUnit?: number) => void;
+    /** `commit` false is a cancel (Escape, or the pointer lost); `moved` false is a press that never became a drag. */
+    ondragend?: (pageIndex: number, point: Point, commit: boolean, moved: boolean, pxPerUnit?: number) => void;
+    /** Where a drag would land: a ghost of the note, or the place it would go. */
+    dragPreview?: { pageIndex: number; box: OverlayBox; kind: 'pitch' | 'move' } | null;
   }
 
-  const { pages, title = '', projection = '', selection = null, rangeSelection = null, multiSelection = [], chordSelection = null, barSelection = null, playhead = null, caret = null, addHint = null, hoverItem = null, onselect, onhover }: Props = $props();
+  const { pages, title = '', projection = '', selection = null, rangeSelection = null, multiSelection = [], chordSelection = null, barSelection = null, playhead = null, caret = null, addHint = null, hoverItem = null, onselect, onhover, ondragstart, ondragmove, ondragend, dragPreview = null }: Props = $props();
   const multi = $derived(pages.length > 1);
 
   /** Screen pixels per layout unit of this page as drawn, which turns a pixel slop into layout units (SIB2-275). */
@@ -88,7 +100,66 @@
     };
   }
 
+  // A drag of a note (SIB2-307). The sheet captures the pointer so the drag survives leaving it, and swallows the click
+  // the browser sends when the button comes up.
+  let press: { index: number; id: number; x: number; y: number; moved: boolean; last: Point } | null = null;
+  let swallowClick = false;
+
+  function handleDown(index: number, event: PointerEvent): void {
+    if (ondragstart === undefined || event.button !== 0 || event.pointerType === 'touch') return;
+    const point = pointOf(index, event);
+    if (point === null || !ondragstart(index, point, scaleOf(index, event))) return;
+    press = { index, id: event.pointerId, x: event.clientX, y: event.clientY, moved: false, last: point };
+    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+  }
+
+  function handlePointerMove(index: number, event: PointerEvent): void {
+    if (press === null || press.id !== event.pointerId) return;
+    if (!press.moved && Math.hypot(event.clientX - press.x, event.clientY - press.y) < DRAG_THRESHOLD_PX) return;
+    const point = pointOf(index, event);
+    if (point === null) return;
+    press.moved = true;
+    press.last = point;
+    ondragmove?.(index, point, scaleOf(index, event));
+  }
+
+  function finishDrag(index: number, event: PointerEvent | null, commit: boolean): void {
+    if (press === null) {
+      // The button coming up after an Escape: the click that follows is still part of the abandoned drag.
+      if (swallowClick) setTimeout(() => (swallowClick = false), 0);
+      return;
+    }
+    const done = press;
+    press = null;
+    if (event !== null) {
+      try {
+        (event.currentTarget as HTMLElement).releasePointerCapture(event.pointerId);
+      } catch {
+        // already released
+      }
+    }
+    if (done.moved) {
+      swallowClick = true;
+      // Released by the pointer: the click comes at once. Cancelled by a key: it comes when the button is let go.
+      if (event !== null) setTimeout(() => (swallowClick = false), 0);
+    }
+    const point = event === null ? done.last : (pointOf(index, event) ?? done.last);
+    ondragend?.(done.index, point, commit && done.moved, done.moved, event === null ? undefined : scaleOf(index, event));
+  }
+
+  function handleCancel(event: KeyboardEvent): void {
+    if (press !== null && event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      finishDrag(press.index, null, false);
+    }
+  }
+
   function handleClick(index: number, event: MouseEvent): void {
+    if (swallowClick) {
+      swallowClick = false;
+      return;
+    }
     if (onselect === undefined) return;
     const point = pointOf(index, event);
     if (point !== null) onselect(index, point, event.shiftKey, event.ctrlKey || event.metaKey, scaleOf(index, event));
@@ -109,6 +180,8 @@
     );
   }
 </script>
+
+<svelte:window onkeydowncapture={handleCancel} />
 
 <!-- The text alternative to the engraved sheet (SIB2-269): the same projection `sbscore show` prints (ADR-0009), off-screen
      and named by each sheet's `aria-describedby`. Not hidden from assistive technology, only from the eye. -->
@@ -140,6 +213,10 @@
           aria-label={`Sheet music${title === '' ? '' : `: ${title}`}, page ${index + 1} of ${pages.length}`}
           aria-describedby={projection === '' ? undefined : 'sheet-text'}
           onclick={(event) => handleClick(index, event)}
+          onpointerdown={(event) => handleDown(index, event)}
+          onpointermove={(event) => handlePointerMove(index, event)}
+          onpointerup={(event) => finishDrag(index, event, true)}
+          onpointercancel={(event) => finishDrag(index, event, false)}
           onmousemove={(event) => handleMove(index, event)}
           onmouseleave={() => onhover?.(index, null)}
         >
@@ -152,6 +229,9 @@
           {/if}
           {#if caret !== null && caret.pageIndex === index}
             <div class="hit caret" data-testid="note-input-ghost" style={boxStyle(caret.box, page)}></div>
+          {/if}
+          {#if dragPreview !== null && dragPreview.pageIndex === index}
+            <div class={`hit dragpreview ${dragPreview.kind}`} data-testid="drag-preview" data-kind={dragPreview.kind} style={boxStyle(dragPreview.box, page)}></div>
           {/if}
           {#if hoverItem !== null && hoverItem.pageIndex === index}
             <div class="hit hoveritem" data-testid="hover-item" style={boxStyle(hoverItem.box, page)}></div>
@@ -235,6 +315,15 @@
     outline: 2px solid var(--accent);
     outline-offset: 2px;
     box-shadow: 0 0 0 5px var(--accent-wash);
+  }
+  /* Where a drag would land (SIB2-307): the note ghosted at its new height, or a solid ring on the place it would go. */
+  .hit.dragpreview.pitch {
+    background: var(--accent-wash);
+    outline: 1.5px dashed var(--accent);
+  }
+  .hit.dragpreview.move {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
   }
   /* The target under the pointer: a faint ring, lighter than a selection so the two are never confused. */
   .hit.hoveritem {
