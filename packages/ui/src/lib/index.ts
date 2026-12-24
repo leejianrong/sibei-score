@@ -31,3 +31,4 @@ export * from './announce.js';
 export * from './commands.js';
 export * from './palette-host.js';
 export * from './reveal.js';
+export * from './drag.js';

@@ -265,6 +265,12 @@ sbscore range clear <id> <bars> [--staff s1] [--harmony]   # empty whole bars of
 # never transposes (the clip records its key), refuses a clip from another meter, a tuplet that would straddle a barline and a span
 # past the last bar (it says how many bars to `bar add` first). `range.paste` and `range.clear` are ops, so a `batch` and MCP's
 # edit_score carry them; one undo takes either back. In the browser: Ctrl/Cmd C, X, V and Duplicate on a selection.
+# **Dragging in the browser (SIB2-307)** sends ordinary ops as one batch, so it is one undo and the CLI can do the same by hand. Dropping a
+# note on another beat, bar or staff is `note rm` + `rest add` (a rest where it was) + `range paste` of its one-note clip at the new
+# place, which replaces what is there and gives the note a fresh id: `sbscore batch <id> --ops '[{"type":"note.rm","target":"note-1"},
+# {"type":"rest.add","target":"bar1.beat1","payload":{"duration":{"value":4,"dots":0}}},{"type":"range.paste","target":"bar2.beat2","payload":{"clip":{…}}}]'`
+# (`range copy` prints the clip). Dragging straight up or down is `note set --pitch`, a step per half staff space, in the key's own
+# accidentals. Escape cancels a drag. Mouse and pen only: a finger on the sheet still scrolls.
 sbscore rest add <id> <address> --dur 4
 sbscore rest rm  <id> <address>
 # Stacked chord: `note add` onto a beat a note of the same duration already holds adds a pitch to its chord (one

@@ -1,8 +1,9 @@
-import { STEPS, allBarViews, barCapacity, itemTicks, keySignatureAccidentals, allStaves, chordTones, formatPitch, formatBeat, beatOfOnset } from '@sibei/model';
+import { STEPS, allBarViews, copyRange, barCapacity, itemTicks, keySignatureAccidentals, allStaves, chordTones, formatPitch, formatBeat, beatOfOnset } from '@sibei/model';
 import type { Articulation, ClipSpec, Duration, Id, Pitch, Score, TieRole } from '@sibei/model';
 import type { Operation } from './api.js';
 import type { Lane } from './lanes.js';
 import { qualifierOf } from './lanes.js';
+import { pasteOp } from './clipboard.js';
 
 /**
  * Selecting many notes and acting on them at once (SIB2-278), the pure half.
@@ -244,4 +245,42 @@ export function neighbourItem(score: Score, from: Id, step: ArrowStep): Id | nul
 export function edgeItem(score: Score, lane: Lane, which: 'first' | 'last', bar?: number): Id | null {
   const inLane = entries(score).filter((entry) => sameLane(entry.lane, lane) && (bar === undefined || entry.bar === bar));
   return (which === 'first' ? inLane[0] : inLane[inLane.length - 1])?.id ?? null;
+}
+
+/**
+ * Drag-to-move (SIB2-307): the ops that carry the picked notes so that `anchor`, the one grabbed, lands at `to`, as one
+ * batch and so one undo. They are the ops a person would use by hand: each note becomes a rest where it was (`note.rm`,
+ * `rest.add`), and the notes are laid down at the new place with `range.paste`, which replaces the span it covers, as
+ * paste does. Ids are new after a move, as they are after a cut and paste. `null` when the notes would not move or would
+ * leave the chart. The notes keep their lane unless they are all in one lane, when it becomes `to`'s.
+ */
+export function moveOps(score: Score, ids: readonly Id[], anchor: Id, to: { bar: number; onset: number; staff: number; voice: number }): Operation[] | null {
+  const span = selectionSpan(score, ids);
+  const all = entries(score);
+  const grabbed = all.find((entry) => entry.id === anchor);
+  if (span === null || grabbed === undefined) return null;
+  const wanted = new Set(ids);
+  const notes = all.filter((entry) => wanted.has(entry.id) && entry.kind === 'note' && entry.lane.staff === span.lane.staff);
+  if (notes.length === 0) return null;
+
+  const capacity = barCapacity(score.meta.time);
+  const bars = score.bars.map((bar) => bar.number);
+  const abs = (at: { bar: number; onset: number }): number => bars.indexOf(at.bar) * capacity + at.onset;
+  const from = abs(span.first) + (abs(to) - abs(grabbed));
+  const last = bars.length * capacity;
+  if (abs(to) < 0 || from < 0 || from >= last) return null;
+  const first = { bar: bars[Math.floor(from / capacity)]!, onset: from % capacity };
+
+  const oneLane = all.filter((entry) => wanted.has(entry.id)).every((entry) => sameLane(entry.lane, span.lane));
+  const lane: Lane = oneLane ? { staff: to.staff, voice: to.voice } : span.lane;
+  if (sameLane(lane, span.lane) && first.bar === span.first.bar && first.onset === span.first.onset) return null;
+
+  const clip = copyRange(score, span.spec);
+  const ops: Operation[] = [];
+  for (const entry of notes) {
+    ops.push({ type: 'note.rm', target: entry.id });
+    ops.push({ type: 'rest.add', target: `${qualifierOf(score, entry.lane)}bar${entry.bar}.beat${formatBeat(entry.beat)}`, payload: { duration: entry.duration } });
+  }
+  ops.push(pasteOp(score, clip, { lane, ...first }));
+  return ops;
 }
