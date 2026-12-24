@@ -78,6 +78,7 @@
   import { allStaves, barByNumber, barViews, beatOfOnset, onsetOfBeat, sectionStartingAt } from '@sibei/model';
   import ConnectionBanner from './ConnectionBanner.svelte';
   import RailPanel from './RailPanel.svelte';
+  import InfoTip from './InfoTip.svelte';
   import SegmentedControl from './SegmentedControl.svelte';
   import SheetStack from './SheetStack.svelte';
   import SourcePane from './SourcePane.svelte';
@@ -1913,74 +1914,77 @@
             />
           {/key}
         {:else}
-          <p class="inspector-empty">
-            Nothing selected. Click a note or a rest to edit it, a bar or its barline to set its
-            structure, or the band above a bar to add a chord.
-          </p>
-          {#if editable}
-            <button
-              type="button"
-              class="add-bar"
-              disabled={saving}
-              onclick={() => void runOps([{ type: 'bar.add' }])}
-            >
-              Add a bar at the end
-            </button>
-          {/if}
+          <div class="empty-row">
+            <p class="inspector-empty">Nothing selected</p>
+            <InfoTip label="What can be selected">
+              <p>Click a note or a rest to edit it, a bar or its barline to set its structure, or the band above a bar to add a chord.</p>
+            </InfoTip>
+            {#if editable}
+              <button
+                type="button"
+                class="add-bar"
+                aria-label="Add a bar at the end"
+                title="Add a bar at the end"
+                disabled={saving}
+                onclick={() => void runOps([{ type: 'bar.add' }])}
+              >
+                + Bar
+              </button>
+            {/if}
+          </div>
         {/if}
       </div>
 
       <div class="rail-scroll">
       <!-- Deliberately not repeating `style` here — it is printed on the page, two centimetres
            away. The rail carries what the page cannot say. -->
-      <dl class="facts">
-        <dt>key</dt>
-        <dd>{displayKey(formatKeySignature(score.meta.key))}</dd>
-        <dt>time</dt>
-        <dd>{score.meta.time.beats}/{score.meta.time.beatValue}</dd>
-        <dt>bars</dt>
-        <dd>{bars}</dd>
-        <dt>pages</dt>
-        <dd>{pages.length} · {paperLabel(paper)}</dd>
-        <dt>version</dt>
-        <dd>v{version}</dd>
-        <dt>updated</dt>
-        <dd>{absoluteTime(updatedAt)}</dd>
-        <dt>id</dt>
-        <dd class="id">{score.id}</dd>
-      </dl>
-
-      <div class="group">
-        <h3>Review</h3>
-        <!-- `anythingFlagged` is the model's single answer, and until KAN-597 it was not: it read
-             the *stored* `bar.review.flagged` while the two lines below derived the same fact from
-             the bar's contents, so this branch printed "Nothing flagged." over a chart with two
-             invalid bars. Every chart authored through the API was right — the applier stamps the
-             flag on write — so it was correct exactly where anyone looked. Nothing about the branch
-             changes; the answer it asks for does. -->
-        {#if review === null || !review.anythingFlagged}
-          <p class="review-ok">Nothing flagged.</p>
-        {:else}
-          <!-- The wording is the model's, not this component's: `reviewSummary` is what the text
-               projection prints too, so the two surfaces cannot describe the same chart in two
-               vocabularies. A blank chart now reports nothing, which is why the first thing a new
-               user sees is no longer a chart entirely in review. -->
-          <div class="review-flag">
-            <span class="bang">!</span>{review.meterNote ?? NEEDS_REVIEW}
-            {#if review.invalidBars.length > 0}
-              <span class="bars">{formatBarRanges(review.invalidBars)}</span>
-            {/if}
-          </div>
-        {/if}
-        <!-- A layout advisory, not a review flag (V14, ADR-0015): sections drive line-breaking, so
-             a section-less chart — every fresh import (ADR-0021) — lays out on a plain four-bar grid
-             until one is added. Non-blocking by decision (ADR-0013/0019 never refuse a draft), so it
-             is a prompt beside the flags, never a `!`. `showNoSectionsAdvisory` is the model's single answer (false on a `score` layout, SIB2-238), the
-             same one the text projection prints, so the two surfaces cannot word it differently. -->
-        {#if review !== null && review.showNoSectionsAdvisory}
-          <p class="review-advisory">{NO_SECTIONS_ADVISORY}</p>
-        {/if}
+      <div class="facts">
+        <p class="facts-line">
+          <span>{displayKey(formatKeySignature(score.meta.key))}</span>
+          <span>{score.meta.time.beats}/{score.meta.time.beatValue}</span>
+          <span>{bars} {bars === 1 ? 'bar' : 'bars'}</span>
+        </p>
+        <InfoTip label="About this chart">
+          <dl>
+            <dt>pages</dt>
+            <dd>{pages.length} · {paperLabel(paper)}</dd>
+            <dt>version</dt>
+            <dd>v{version}</dd>
+            <dt>updated</dt>
+            <dd>{absoluteTime(updatedAt)}</dd>
+            <dt>id</dt>
+            <dd>{score.id}</dd>
+          </dl>
+        </InfoTip>
       </div>
+
+      {#if (review !== null && review.anythingFlagged) || (review !== null && review.showNoSectionsAdvisory)}
+        <div class="group">
+          <h3>Review</h3>
+          {#if review !== null && review.anythingFlagged}
+            <!-- The wording is the model's, not this component's: `reviewSummary` is what the text
+                 projection prints too, so the two surfaces cannot describe a chart in two vocabularies.
+                 `anythingFlagged` is the model's single answer (KAN-597). Nothing flagged says nothing. -->
+            <div class="review-flag">
+              <span class="bang">!</span>{review.meterNote ?? NEEDS_REVIEW}
+              {#if review.invalidBars.length > 0}
+                <span class="bars">{formatBarRanges(review.invalidBars)}</span>
+              {/if}
+            </div>
+          {/if}
+          <!-- A layout advisory, not a review flag (V14, ADR-0015, ADR-0013/0019): never a `!`. The
+               surface names it; the sentence, the model's single answer (also the text projection's),
+               is one interaction away. -->
+          {#if review !== null && review.showNoSectionsAdvisory}
+            <div class="review-advisory">
+              <span>No sections</span>
+              <InfoTip label="About sections">
+                <p>{NO_SECTIONS_ADVISORY}</p>
+              </InfoTip>
+            </div>
+          {/if}
+        </div>
+      {/if}
 
       <RailPanel title="Transpose">
         <div class="transpose-row">
@@ -2552,25 +2556,23 @@
   }
 
   .facts {
-    display: grid;
-    grid-template-columns: 62px 1fr;
-    gap: 5px 12px;
-    font-size: 12px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 12.5px;
     font-variant-numeric: tabular-nums;
   }
-  .facts dt {
-    color: var(--ink-faint);
-    letter-spacing: 0.06em;
-    text-transform: lowercase;
-  }
-  .facts dd {
+  .facts-line {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 12px;
     margin: 0;
     color: var(--ink);
   }
-  .facts dd.id {
-    font-size: 11px;
-    color: var(--ink-soft);
-    word-break: break-all;
+  .facts-line span + span::before {
+    content: '·';
+    margin-right: 12px;
+    color: var(--ink-faint);
   }
 
   .group {
@@ -2588,11 +2590,6 @@
 
   /* the review block carries what the engraving cannot say, in the same words
      `sbscore show` prints (ADR-0009) */
-  .review-ok {
-    color: var(--ink-soft);
-    font-size: 12px;
-    margin: 0;
-  }
   .review-flag {
     background: var(--flag-wash);
     border-left: 2px solid var(--flag);
@@ -2615,6 +2612,9 @@
   /* An advisory, not a flag: muted, no alarm wash, and separated from the flag block above so it
      reads as a suggestion about layout rather than something that needs fixing (ADR-0013/0019). */
   .review-advisory {
+    display: flex;
+    align-items: center;
+    gap: 8px;
     margin: 8px 0 0;
     color: var(--ink-soft);
     font-size: 12px;
@@ -2626,10 +2626,16 @@
     color: var(--ink-faint);
     line-height: 1.6;
     margin: 0;
+    margin-right: auto;
+  }
+  .empty-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
   }
 
   .add-bar {
-    margin-top: 10px;
+    margin: 0;
     font: inherit;
     font-size: 12.5px;
     border-radius: 6px;

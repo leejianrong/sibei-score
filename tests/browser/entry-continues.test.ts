@@ -35,7 +35,7 @@ describe('entering notes from the bar panel (SIB2-265)', () => {
 
       const pitch = page.getByLabel('Name of the new note', { exact: true });
       const beat = page.getByLabel('Beat of the new item', { exact: true });
-      const version = (): Promise<string> => page.locator('dt:text-is("version") + dd').innerText();
+      const version = (): Promise<string> => page.locator('dt:text-is("version") + dd').textContent().then((t) => t ?? '');
 
       for (const [index, name] of ['C4', 'D4', 'E4', 'F4'].entries()) {
         expect(await beat.inputValue()).toBe(String(index + 1));
