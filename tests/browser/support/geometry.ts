@@ -176,3 +176,18 @@ export function staffBarTarget(score: Score, barNumber: number, staffIndex: numb
   }
   throw new Error(`no bar ${barNumber} in staff ${staffIndex + 1} to target`);
 }
+
+/** Where to press the `index`th note of the chart in reading order (0 is the first), for a drag (SIB2-307). */
+export function nthNoteTarget(score: Score, index: number): NoteTarget {
+  const pages = renderScorePages(score, { paper: 'a4' }, { font: DEFAULT_MUSIC_FONT });
+  const font = loadFont(DEFAULT_MUSIC_FONT);
+  for (let pageIndex = 0; pageIndex < pages.length; pageIndex++) {
+    const page = pages[pageIndex];
+    if (page === undefined) continue;
+    const note = pageItemBoxes(page.layout, font).filter((box) => box.kind === 'note')[index];
+    if (note !== undefined) {
+      return { noteId: note.id, pageIndex, cx: (note.x + note.width / 2) / page.layout.width, cy: (note.y + note.height / 2) / page.layout.height };
+    }
+  }
+  throw new Error(`the score has no note number ${index}`);
+}

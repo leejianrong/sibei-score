@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Score } from '@sibei/model';
-import { toneTarget } from './support/geometry.js';
+import { nthNoteTarget } from './support/geometry.js';
 import { startStack, type Stack } from './support/stack.js';
 
 /**
@@ -36,8 +36,9 @@ async function setup(id: string) {
   await page.goto(stack.scoreUrl(id), { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('.sheet');
   const box = (await page.locator('.sheet').first().boundingBox())!;
+  // The four quarters of bar 1, by place: C5 is note 0, D5 1, E5 2, F5 3.
   const at = (pitch: string) => {
-    const target = toneTarget(score, pitch);
+    const target = nthNoteTarget(score, ['C5', 'D5', 'E5', 'F5'].indexOf(pitch));
     return { x: box.x + target.cx * box.width, y: box.y + target.cy * box.height };
   };
   return { page, at };
