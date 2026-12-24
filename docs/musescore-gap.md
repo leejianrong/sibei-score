@@ -80,6 +80,28 @@ MuseScore Studio 4.7.8 (AppImage, headless converter mode, no window), given our
 - `aaba-chart` (pickup bar, rehearsal letters, a repeat with 1st/2nd endings) opened and was drawn with the pickup bar, the start and end repeat signs, endings 1 and 2, rehearsal letters A to D, the double barline before C and all the chord symbols. Page layout differs (MuseScore broke the lines at its own widths and numbered the bars), as it would for any two engravers.
 - Nothing here measures a person, or MuseScore's GUI. It shows only that our interchange is readable.
 
+## Reference: `mcp-musescore`, a third-party MCP for MuseScore
+
+Read on 2026-12-24 from the repo's README and `docs/` (github.com/ghchen99/mcp-musescore, MIT, active; the per-tool list is from `docs/tools.md`, **not** from the source, and **nothing was installed or run**). Kept as a reference for what an MCP can expose, not as a dependency.
+
+**How it works.** A FastMCP server plus a plugin that runs *inside the MuseScore 4 GUI* (4.7 or newer; MuseScore 3 is not supported). The plugin reaches a local broker on port 8766 once someone clicks "Start bridge". It needs a running, open score, Python 3.13+, and has a 60 s call timeout. The dock panel is documented as verified on Windows only.
+
+**What it exposes (about 100 tools).** One fine-grained verb per action, in these groups: score files (open, save, export to PDF/MIDI/MusicXML/PNG/audio, `make_part_score`); reading (`get_score` as LilyPond or JSON, 16 bars at a time; `render`, an image of the engraved page; `check_measures`, which finds bars that are too short or long); cursor and selection; notes, rests, tuplets, ties, lyrics, transpose, copy a passage; bars, time signature, tempo; staves and instruments; slurs, hairpins, dynamics, fermatas, articulations, chord symbols, rehearsal marks, breaks, spacing and style; per-voice writing and ties; a batch tool (`processSequence`). Stated limits: no glissandos or brackets, voltas only experimental, MusicXML-imported chord symbols unreadable until the score is saved and reopened.
+
+| | `mcp-musescore` | ours (`/mcp`, `sbscore mcp`) |
+|---|---|---|
+| Runs against | a desktop GUI with a plugin and a live bridge | our own API; no GUI, hosted or local |
+| Surface | ~100 verbs, one per UI action | 7 tools: `list_scores`, `read_score`, `create_score`, `edit_score`, `undo`, `redo`, `export_score`; `edit_score` takes our op batches |
+| Atomicity and undo | `processSequence` stops at the first failure; `undo` | a batch is atomic and one undo; stale writes are refused (`currentVersion`) |
+| Seeing the result | `render` returns an image | `export_score` PDF is the render |
+| Checking the music | `check_measures` | bar validity is flagged in the document and `show`; no dedicated tool |
+| Reading | paged `get_score` | `read_score` returns the document |
+| Auth | local only; auto-connect off because any local program can reach the broker | OAuth 2.1 and scoped `mcp:` tokens |
+
+**What we could take from it (none done; each would be a card if wanted).** A `check_bars` tool that returns only the flagged bars (cheap, we already compute them); paging for `read_score` on long charts; a way to get a render back as an image an agent can look at, not only a PDF.
+
+**What it does not change.** It would let an agent drive MuseScore, which does not time a person, so the timed human run below stands. For interchange checks, the headless converter used under "Measured" is simpler and needs no plugin.
+
 ## Protocol for the timed human run (to close SIB2-303)
 
 Same person, same tune (32 bars of AABA, with 8 chord changes per A), each app on a fresh document, stopwatch started at "ready" and stopped at "finished"; note slips and undos. Run each workflow twice and keep the second (the first is learning).
