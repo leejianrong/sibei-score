@@ -1,5 +1,5 @@
 import { barViews, mapTones, transposePitch, transposeSpelling, voiceSelects, withBarViews } from '@sibei/model';
-import type { Interval, KeySignature, Score } from '@sibei/model';
+import type { Interval, KeySignature, PartView, Score } from '@sibei/model';
 import { transposeChordText } from './transpose.js';
 
 /**
@@ -50,6 +50,18 @@ const PART_INTERVALS: Record<Exclude<PartInstrument, 'concert'>, Interval> = {
   'eb-bari': { letterSteps: 12, semitones: 21 }, // M13 up (an octave above the alto)
   'f-horn': { letterSteps: 4, semitones: 7 }, // P5 up
 };
+
+/**
+ * A saved part view (SIB2-314) as the score a player is handed: the written part for its instrument, with the view's own
+ * bars to a line. Pure like `writtenPart`, and in `music` for the same reason: the server runs it before an export and
+ * the browser runs it to preview, so the sheet on screen and the file are one render.
+ */
+export function applyPartView(score: Score, view: PartView, options: { ownParts?: boolean } = {}): Score {
+  const instrument = (PART_INSTRUMENTS as readonly string[]).includes(view.instrument) ? (view.instrument as PartInstrument) : 'concert';
+  const part = writtenPart(score, instrument, options);
+  if (view.barsPerSystem === undefined) return part;
+  return { ...part, meta: { ...part.meta, barsPerSystem: view.barsPerSystem } };
+}
 
 /** The interval an instrument's part is written at, or `null` for the concert score (no transform). */
 export function partInterval(instrument: PartInstrument): Interval | null {

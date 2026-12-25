@@ -522,6 +522,19 @@ keystrokes (when you leave the mode, pause, or undo), so entering a phrase undoe
 cannot reach back past the edit that created the chart; it carries the version like `undo`, so it never folds an edit that
 landed after yours.
 
+## Part views
+
+```
+sbscore partview set <id> --name "Alto sax" [--instrument eb-alto] [--bars-per-line 8|none]
+sbscore partview rm  <id> --name "Alto sax"
+```
+
+A saved part view (SIB2-314) is the written part that `export --for` prints, given a name and a layout of its own: an
+instrument and a bars-to-a-line count (1 to 8) kept in the chart's `meta.partViews`. It is an upsert by name; a flag you
+leave out keeps what the view had, and `--bars-per-line none` returns that part to the chart's own lines. Nothing is
+copied, so editing the chart edits every part. At most 12 views. Print one with `export <id> --view "Alto sax"`; the
+browser's Part panel saves, previews and exports the same views. Page size, fonts and styles are not per part yet.
+
 ## Export
 
 ```sh
@@ -529,8 +542,11 @@ sbscore export <id> [--pdf | --musicxml | --svg | --midi] [-o PATH]
                     [--paper a4|letter] [--font normal|jazz]
                     [--page-numbers[=top-right]] [--page-number-format n|page|of]
                     [--page-number-first yes|no] [--blank-staves] [--no-bar-numbers] [--written]
-                    [--for bb-trumpet|bb-tenor|eb-alto|eb-bari|f-horn]
+                    [--for bb-trumpet|bb-tenor|eb-alto|eb-bari|f-horn] [--view NAME]
 ```
+
+`--view NAME` prints a saved part view (below): its own instrument and bars to a line. It replaces `--for`, so naming both is
+a 422. An unknown name is a 422 listing the views the chart has.
 
 `--midi` writes a Standard MIDI File (SIB2-305): the melody and the comped chords, repeats unfolded and ties joined, at the
 score's tempo mark (120 without one). Like MusicXML it ignores page choices. `--pdf` is the default. `--musicxml` writes MusicXML to open in MuseScore, Finale or Sibelius — it is
