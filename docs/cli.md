@@ -646,7 +646,7 @@ stdio, using the credential `sbscore auth login` stored (or `SBSCORE_TOKEN`) and
 { "mcpServers": { "sibei": { "command": "sbscore", "args": ["mcp", "--url", "https://sibei.example"] } } }
 ```
 
-Against a local `sbscore serve` it needs no credential at all. stdout is the protocol and nothing else.
+Against a local `sbscore serve` it needs no credential at all. stdout is the protocol and nothing else. Setting up ChatGPT, Claude and other clients, and what each tool does: [docs/mcp.md](mcp.md).
 
 The tools are the same on both: `list_scores`, `read_score` (the text projection, which prints the addresses a
 write accepts), `create_score`, `edit_score` (a batch at an `expectedVersion`), `undo`, `redo` and `export_score`
