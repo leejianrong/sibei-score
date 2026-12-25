@@ -1987,6 +1987,9 @@
       {/if}
 
       <RailPanel title="Transpose">
+        {#snippet info()}
+          <p>Changes the chart's concert key — the melody and chords move together. A logged, undoable edit, not a view: the version bumps.</p>
+        {/snippet}
         <div class="transpose-row">
           <select
             class="key-select"
@@ -2007,14 +2010,18 @@
             {saving ? 'Working…' : 'Transpose'}
           </button>
         </div>
-        <p class="control-note">
-          Changes the chart's concert key — the melody and chords move together. A logged, undoable
-          edit, not a view: the version bumps.
-        </p>
       </RailPanel>
 
       {#if editable}
         <RailPanel title="Staves and voices" open>
+          {#snippet info()}
+            <p>
+              The active staff and voice are where a new note lands; pick them here or click the sheet. Keys 1 to 4 pick a voice of
+              the active staff. Every change is a logged, undoable edit (<code>part|staff|voice add|rm</code>,
+              <code>clef set</code>, <code>instrument set</code>). A clef change at a bar is stored; the engraving draws each
+              staff's opening clef for now.
+            </p>
+          {/snippet}
           <StaffPanel
             {score}
             lane={activeLane}
@@ -2028,6 +2035,9 @@
       {/if}
 
       <RailPanel title="Title block">
+        {#snippet info()}
+          <p>Printed above the first system. A logged, undoable edit (<code>meta set --title --subtitle --composer --arranger --style</code>).</p>
+        {/snippet}
         <input class="meta-input" aria-label="Title" placeholder="Title" bind:value={titleDraft} />
         <input class="meta-input" aria-label="Subtitle" placeholder="Subtitle" bind:value={subtitleDraft} />
         <textarea class="meta-input" aria-label="Composer" placeholder="Composer (one per line)" rows="2" bind:value={composerDraft}></textarea>
@@ -2036,12 +2046,12 @@
         <button type="button" class="transpose-btn" disabled={saving || !titleBlockDirty} onclick={handleTitleBlockSave}>
           {saving ? 'Working…' : 'Set title block'}
         </button>
-        <p class="control-note">
-          Printed above the first system. A logged, undoable edit (<code>meta set --title --subtitle --composer --arranger --style</code>).
-        </p>
       </RailPanel>
 
       <RailPanel title="Bars per line">
+        {#snippet info()}
+          <p>Where one line should end instead, click a bar and set its line break. A logged, undoable edit (<code>meta set --bars-per-system</code>, <code>break set</code>).</p>
+        {/snippet}
         <select
           class="part-select"
           aria-label="Bars per line"
@@ -2053,10 +2063,12 @@
             <option value={count}>{count}{count === 4 ? ' (the grid)' : ''}</option>
           {/each}
         </select>
-        <p class="control-note">Where one line should end instead, click a bar and set its line break. A logged, undoable edit (<code>meta set --bars-per-system</code>, <code>break set</code>).</p>
       </RailPanel>
 
       <RailPanel title="Layout">
+        {#snippet info()}
+          <p>For a chart of several staves. A logged, undoable edit (<code>meta set --layout</code>). Instrument names print in full on the first line and short after (<code>meta set --instrument-names</code>).</p>
+        {/snippet}
         <select
           class="part-select"
           aria-label="How systems are broken"
@@ -2067,7 +2079,6 @@
           <option value="lead-sheet">Lead sheet (four bars to a line)</option>
           <option value="score">Score (lines break by width)</option>
         </select>
-        <p class="control-note">For a chart of several staves. A logged, undoable edit (<code>meta set --layout</code>).</p>
         <label class="control-note"
           ><input
             type="checkbox"
@@ -2075,14 +2086,20 @@
             checked={score.meta.showInstrumentNames === true}
             disabled={saving}
             onchange={(event) => void handleInstrumentNames((event.currentTarget as HTMLInputElement).checked)}
-          /> Print instrument names (full on the first line, short after; <code>meta set --instrument-names</code>)</label>
+          /> Print instrument names</label>
       </RailPanel>
 
       <RailPanel title="Page setup">
+        {#snippet info()}
+          <p>The whole page scales with the staff size, text included. Blank is the default. A logged, undoable edit (<code>page set</code>).</p>
+        {/snippet}
         <PageSetupPanel {score} {saving} onops={runOps} />
       </RailPanel>
 
       <RailPanel title="Clef and key">
+        {#snippet info()}
+          <p>Later systems without them get the room back. A logged, undoable edit (<code>meta set --signature-policy</code>).</p>
+        {/snippet}
         <select
           class="part-select"
           aria-label="Where clef and key signature are drawn"
@@ -2094,10 +2111,12 @@
           <option value="first">First system only</option>
           <option value="page">First system of each page</option>
         </select>
-        <p class="control-note">Later systems without them get the room back. A logged, undoable edit (<code>meta set --signature-policy</code>).</p>
       </RailPanel>
 
       <RailPanel title="Footer">
+        {#snippet info()}
+          <p>A copyright or credit line in the bottom margin, wrapped to fit. A logged, undoable edit (<code>meta set --footer</code>).</p>
+        {/snippet}
         <textarea
           class="footer-text"
           aria-label="Page footer text"
@@ -2116,13 +2135,12 @@
             {saving ? 'Working…' : 'Set footer'}
           </button>
         </div>
-        <p class="control-note">
-          A copyright or credit line in the bottom margin, wrapped to fit. A logged, undoable edit
-          (<code>meta set --footer</code>).
-        </p>
       </RailPanel>
 
       <RailPanel title="Tempo">
+        {#snippet info()}
+          <p>A metronome mark above the first bar; notation only, nothing plays. A logged, undoable edit (<code>meta set --tempo</code>).</p>
+        {/snippet}
         <div class="transpose-row">
           <select class="key-select" aria-label="Tempo beat unit" bind:value={tempoUnit}>
             <option value="4">quarter =</option>
@@ -2148,13 +2166,12 @@
             Remove
           </button>
         </div>
-        <p class="control-note">
-          A metronome mark above the first bar; notation only, nothing plays. A logged, undoable edit
-          (<code>meta set --tempo</code>).
-        </p>
       </RailPanel>
 
       <RailPanel title="Chord symbols">
+        {#snippet info()}
+          <p>How this chart prints its chords; the chord text is unchanged. A logged, undoable edit (<code>meta set --chord-style</code>).</p>
+        {/snippet}
         <select
           class="key-select"
           aria-label="Print chords as"
@@ -2167,26 +2184,24 @@
           <option value="words">maj7 · min7 · m7♭5</option>
           <option value="real-book">MA7 · MI7 · MI7♭5</option>
         </select>
-        <p class="control-note">
-          How this chart prints its chords; the chord text is unchanged. A logged, undoable edit
-          (<code>meta set --chord-style</code>).
-        </p>
       </RailPanel>
 
       <RailPanel title="Face">
+        {#snippet info()}
+          <p>Bravura, engraved · Petaluma, the handwritten Real Book face. The face is chosen per render, not per chart.</p>
+        {/snippet}
         <SegmentedControl
           label="Music face"
           options={FONTS}
           value={font}
           onselect={(chosen) => (font = chosen)}
         />
-        <p class="control-note">
-          Bravura, engraved · Petaluma, the handwritten Real Book face. The face is chosen per
-          render, not per chart.
-        </p>
       </RailPanel>
 
       <RailPanel title="Paper">
+        {#snippet info()}
+          <p>Paper changes the line breaks, so the page above changes with it.</p>
+        {/snippet}
         <SegmentedControl
           label="Paper size"
           options={PAPERS}
@@ -2194,10 +2209,12 @@
           display={paperLabel}
           onselect={(chosen) => (paper = chosen)}
         />
-        <p class="control-note">Paper changes the line breaks, so the page above changes with it.</p>
       </RailPanel>
 
       <RailPanel title="Page numbers">
+        {#snippet info()}
+          <p>Printed in the margin of every page of the PDF. Off by default; a render choice, not stored in the chart.</p>
+        {/snippet}
         <select
           class="part-select"
           aria-label="Page number position"
@@ -2222,27 +2239,35 @@
           </select>
           <label class="control-note"><input type="checkbox" bind:checked={numberFirst} /> Number the first page</label>
         {/if}
-        <p class="control-note">Printed in the margin of every page of the PDF. Off by default; a render choice, not stored in the chart.</p>
       </RailPanel>
 
       <RailPanel title="Blank staves">
+        {#snippet info()}
+          <p>For writing in by hand. Off by default; a render choice, not stored in the chart (<code>export --blank-staves</code>).</p>
+        {/snippet}
         <label class="control-note"><input type="checkbox" bind:checked={blankStaves} /> Fill the rest of the last page with empty staves</label>
-        <p class="control-note">For writing in by hand. Off by default; a render choice, not stored in the chart (<code>export --blank-staves</code>).</p>
       </RailPanel>
 
       <RailPanel title="Bar numbers">
+        {#snippet info()}
+          <p>Drawn by default. A render choice, not stored in the chart (<code>export --no-bar-numbers</code>).</p>
+        {/snippet}
         <label class="control-note"><input type="checkbox" bind:checked={barNumbers} /> Number the bar at the head of each line</label>
-        <p class="control-note">Drawn by default. A render choice, not stored in the chart (<code>export --no-bar-numbers</code>).</p>
       </RailPanel>
 
       {#if hasTransposingPart}
         <RailPanel title="Transposing parts">
+        {#snippet info()}
+          <p>The print is concert by default. A view, nothing stored (<code>export --written</code>); editing is off while it is on.</p>
+        {/snippet}
           <label class="control-note"><input type="checkbox" bind:checked={written} /> Write each at its own written pitch</label>
-          <p class="control-note">The print is concert by default. A view, nothing stored (<code>export --written</code>); editing is off while it is on.</p>
         </RailPanel>
       {/if}
 
       <RailPanel title="Part" open plain>
+        {#snippet info()}
+          <p>A written part for a transposing instrument — a render-time view (ADR-0016). The concert chart is unchanged.</p>
+        {/snippet}
         <select
           class="part-select"
           aria-label="Instrument part"
@@ -2260,15 +2285,21 @@
             Previewing the {INSTRUMENTS.find((o) => o.value === instrument)?.label} part — a view,
             nothing stored. Switch to <b>Concert score</b> to edit.
           </p>
-        {:else}
-          <p class="control-note">
-            A written part for a transposing instrument — a render-time view (ADR-0016). The concert
-            chart is unchanged.
-          </p>
         {/if}
       </RailPanel>
 
       <RailPanel title="Export" open plain>
+        {#snippet info()}
+          {#if format === 'pdf'}
+            <p>The printable page, at the chosen paper and face (<code>export --pdf</code>).</p>
+          {:else if format === 'svg'}
+            <p>The browser's own drawing as SVG, one file per page (<code>export --svg</code>). Pick the page above.</p>
+          {:else if format === 'midi'}
+            <p>A Standard MIDI File (<code>export --midi</code>): the melody and the comped chords, repeats unfolded and ties joined. Like MusicXML it ignores paper and face.</p>
+          {:else if format === 'musicxml'}
+            <p>MusicXML is a codec at the edges (ADR-0004) — lossy in known ways, and it ignores the paper and face, which are page choices. A transposing part exports transposed.</p>
+          {/if}
+        {/snippet}
         <SegmentedControl
           label="Export format"
           options={FORMATS.map((f) => f.value)}
@@ -2300,23 +2331,6 @@
           <span class="u-path">{route.path}</span>
           <span class="u-q">{route.query}</span>
         </p>
-        {#if format === 'svg'}
-          <p class="control-note">
-            The browser's own drawing as SVG, one file per page (<code>export --svg</code>). Pick the page above.
-          </p>
-        {/if}
-        {#if format === 'midi'}
-          <p class="control-note">
-            A Standard MIDI File (<code>export --midi</code>): the melody and the comped chords, repeats unfolded and
-            ties joined. Like MusicXML it ignores paper and face.
-          </p>
-        {/if}
-        {#if format === 'musicxml'}
-          <p class="control-note">
-            MusicXML is a codec at the edges (ADR-0004) — lossy in known ways, and it ignores the
-            paper and face, which are page choices. A transposing part exports transposed.
-          </p>
-        {/if}
       </RailPanel>
     </div>
     </aside>

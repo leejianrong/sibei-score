@@ -6,17 +6,20 @@
    */
   import type { Snippet } from 'svelte';
   import { panelOpen, rememberPanel } from '../lib/rail-panels.js';
+  import InfoTip from './InfoTip.svelte';
 
   interface Props {
     title: string;
     /** Open the first time, before anything is remembered. */
     open?: boolean;
+    /** What the panel does, one interaction away: an (i) in the header opens it (SIB2-320). */
+    info?: Snippet;
     /** Flow the body as plain blocks instead of a column of controls. */
     plain?: boolean;
     children: Snippet;
   }
 
-  const { title, open = false, plain = false, children }: Props = $props();
+  const { title, open = false, plain = false, info, children }: Props = $props();
 
   // svelte-ignore state_referenced_locally
   let isOpen = $state(panelOpen(title, open));
@@ -28,7 +31,10 @@
   bind:open={isOpen}
   ontoggle={(event) => rememberPanel(title, event.currentTarget.open)}
 >
-  <summary><h3>{title}</h3></summary>
+  <summary>
+    <h3>{title}</h3>
+    {#if info}<span class="info"><InfoTip label="What this does">{@render info()}</InfoTip></span>{/if}
+  </summary>
   <div class="body" class:controls={!plain}>{@render children()}</div>
 </details>
 
@@ -67,6 +73,10 @@
   summary:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
+  }
+  .info {
+    margin-left: auto;
+    display: inline-flex;
   }
   h3 {
     font-size: 10.5px;
