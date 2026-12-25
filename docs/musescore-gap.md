@@ -30,12 +30,11 @@ Closed since this page was written, by code only (none has been hand-tried): 1 p
 5. **Chord notation systems**: only standard chord symbols. MuseScore adds Roman numerals and Nashville numbers (Add > Text) and fretboard diagrams.
 7. **Layout control**: no manual nudging of an object's position.
 8. **Parts**: instrument parts are a render-time view; MuseScore has linked parts (below).
-9. **MIDI export has no browser control**: `sbscore export --midi` exists, the Export rail offers PDF and MusicXML only. That breaks the "every capability has a CLI verb *and* a UI control" rule (Q79). Found while writing this page.
-10. **Audio and video export, MEI, Braille**: MuseScore exports them (file-export page); we do not and have no plan to.
+9. **Audio and video export, MEI, Braille**: MuseScore exports them (file-export page); we do not and have no plan to.
 
 ## Order
 
-Gaps 1 to 4 and 6 were built in that order (playback and MIDI first, then direct manipulation and input, then the palette and the jazz articulations). What is left, in order of likely value: the timed human run (it decides whether keyboard chord entry and per-part layout, 2 and 8 here, outrank the rest), MIDI export in the Export rail (9, a small parity fix), then 5 and 7. Cards are in Pandan epic SIB2-E14.
+Gaps 1 to 4 and 6 were built in that order (playback and MIDI first, then direct manipulation and input, then the palette and the jazz articulations). What is left, in order of likely value: the timed human run (it decides whether keyboard chord entry and per-part layout, 2 and 8 here, outrank the rest), then 5 and 7. Cards are in Pandan epic SIB2-E14.
 
 ## Workflow comparison: from documentation, not measured
 
@@ -63,8 +62,8 @@ Gaps 1 to 4 and 6 were built in that order (playback and MIDI first, then direct
 
 ### 5. Export
 - **MuseScore**: File > Export, choose format, tick parts, "All parts combined", Export. PDF, SVG, PNG, audio (MP3, WAV, OGG, FLAC, AAC), MP4, MIDI, MusicXML 4.0, Braille, MEI. (file-management/file-export)
-- **Ours**: Export rail (PDF or MusicXML, paper and face); `sbscore export --pdf|--musicxml|--svg|--midi`; the API serves cached exports. No audio, PNG or MEI; MIDI is CLI only (gap 9).
-- **Read**: we cover the formats a lead-sheet writer needs; the MIDI button is a small bug against our own rule.
+- **Ours**: Export rail (PDF, MusicXML, SVG or MIDI; paper and face); `sbscore export --pdf|--musicxml|--svg|--midi`; the API serves cached exports. No audio, PNG or MEI.
+- **Read**: we cover the formats a lead-sheet writer needs; MIDI is in the rail's format control as well as `export --midi`.
 
 ### Also checked
 - **Drag**: the handbook says a *range* can be moved by cut and paste or by clicking and dragging, and documents `Up/Down` and `Ctrl+Up/Down` for pitch. It does not state that a single note is dragged in pitch or time. Ours (SIB2-307) does both, as one undo step; that is not a claim to be ahead until both are tried.
