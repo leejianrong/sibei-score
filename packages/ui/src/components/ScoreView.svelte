@@ -2183,6 +2183,8 @@
           <option value="dash">Δ · -7 · -7♭5</option>
           <option value="words">maj7 · min7 · m7♭5</option>
           <option value="real-book">MA7 · MI7 · MI7♭5</option>
+          <option value="nashville">1 · 2m7 · ♭3 (Nashville numbers)</option>
+          <option value="roman">I · ii7 · ♭III (Roman numerals)</option>
         </select>
       </RailPanel>
 

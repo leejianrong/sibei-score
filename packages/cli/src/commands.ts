@@ -114,7 +114,7 @@ const USAGE = `sbscore — a jazz lead sheet, from the command line
               [--signature-policy every|first|page] [--bars-per-system N]   bars to a line (1-8, default 4)
               [--footer TEXT] [--footer-pages first|last|all]   page footer: copyright / credit (\\n = new line)
               [--tempo 4=120]   metronome mark above the first bar (4., 2, 8 units; empty removes it)
-              [--chord-style standard|dash|words|real-book]   how chords print: Δ/m7, -7, maj/min, MA7/MI7
+              [--chord-style standard|dash|words|real-book|nashville|roman]   how chords print: Δ/m7, -7, maj/min, MA7/MI7, 1/2m7, I/ii7
               [--layout lead-sheet|score]   how systems break: the four-bar grid, or by width (a score of several staves)
               [--instrument-names on|off]   print each part's name at the left of its staves (short names after the first system)
   sbscore page set <id> [--margins MM] [--margin-top|--margin-right|--margin-bottom|--margin-left MM]
