@@ -120,6 +120,7 @@ sbscore meta set <id> [--title T] [--subtitle S] [--composer C] [--arranger A] [
                       [--chord-style standard|dash|words|real-book]
                       [--layout lead-sheet|score]
                       [--instrument-names on|off]
+                      [--chord-diagrams on|off]
                       [--tempo 4=120]
 ```
 
@@ -157,6 +158,15 @@ path, so they match byte for byte): `standard` (the default: `Δ7`, `m7`, `ø7`)
 `-7♭5`), `words` (`maj7`, `min7`, `min7♭5`, `dim`, `aug`) or `real-book` (`MA7`, `MI7`, `MI7♭5`). It is
 a rendering choice only: the stored chord text, `show` and MusicXML are unchanged, and MusicXML does not
 carry the style. `standard` clears it. It is a logged, undoable edit with a select in the score view's rail.
+
+`--chord-diagrams on` (SIB2-311) draws a **guitar chord diagram** over each chord symbol that has one: six strings,
+four frets, a dot per fretted string, `o` open, `x` muted, and `5fr` beside it when the shape sits up the neck. It is
+a suggestion derived from the chord text, never stored: a small table of movable E-shape and A-shape fingerings slid to the
+root (the lower of the two), with the open shapes where they fall. A chord with tensions or a slash bass shows its plain
+shape; one the table has no shape for (`C5`, `alt`, sus2, minor-major seventh) gets none. Off is the default and a chart
+without it is laid out and printed exactly as before; on, a system with chords gains a band above the chord row. The
+checkbox is in the Chord symbols panel. MusicXML carries nothing for it. These are suggestions for a lead sheet, not a
+fingering a guitarist has vetted.
 
 `--layout` says how the systems of a chart with several staves are broken (ADR-0041 section 5): `lead-sheet`
 (the default, and what a chart without the setting does) keeps the four-bar grid of a lead sheet, `score` breaks a

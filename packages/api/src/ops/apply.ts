@@ -424,6 +424,7 @@ function setMeta(score: Score, payload: MetaSetPayload): Applied {
   const tempo = nextTempo(score, payload);
   const layout = nextLayout(score, payload);
   const showNames = nextShowNames(score, payload);
+  const diagrams = nextChordDiagrams(score, payload);
   const {
     footer: _footer,
     subtitle: _subtitle,
@@ -434,6 +435,7 @@ function setMeta(score: Score, payload: MetaSetPayload): Applied {
     tempo: _tempo,
     layout: _layout,
     showInstrumentNames: _names,
+    chordDiagrams: _diagrams,
     ...rest
   } = score.meta;
   const next: Score = {
@@ -454,6 +456,7 @@ function setMeta(score: Score, payload: MetaSetPayload): Applied {
       ...(tempo === undefined ? {} : { tempo }),
       ...(layout === undefined ? {} : { layout }),
       ...(showNames === undefined ? {} : { showInstrumentNames: showNames }),
+      ...(diagrams === undefined ? {} : { chordDiagrams: diagrams }),
     },
   };
 
@@ -503,6 +506,17 @@ function nextShowNames(score: Score, payload: MetaSetPayload): true | undefined 
   if (asked === null || asked === false) return undefined;
   if (asked !== true) {
     throw new OperationError({ kind: 'validation', detail: `showInstrumentNames is true or false, not ${JSON.stringify(asked)}` });
+  }
+  return true;
+}
+
+/** Whether guitar chord diagrams print (SIB2-311): untouched unless named; false or null is stored as absent. */
+function nextChordDiagrams(score: Score, payload: MetaSetPayload): true | undefined {
+  const asked = payload.chordDiagrams;
+  if (asked === undefined) return score.meta.chordDiagrams === true ? true : undefined;
+  if (asked === null || asked === false) return undefined;
+  if (asked !== true) {
+    throw new OperationError({ kind: 'validation', detail: `chordDiagrams is true or false, not ${JSON.stringify(asked)}` });
   }
   return true;
 }

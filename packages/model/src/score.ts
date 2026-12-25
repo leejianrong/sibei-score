@@ -531,6 +531,12 @@ export interface ScoreMeta {
    */
   showInstrumentNames?: boolean;
   /**
+   * Draw a guitar chord diagram over each chord symbol that has one (SIB2-311). Optional-and-absent like
+   * `showInstrumentNames`: absent (or false) reserves no room and draws nothing, so every chart made before it renders
+   * byte-identically (ADR-0028, no migration). The fingering is derived from the chord text, never stored.
+   */
+  chordDiagrams?: boolean;
+  /**
    * Page setup (SIB2-287): margins, staff size and the gap between systems, in millimetres. Every field is optional and an
    * absent field keeps the layout's own default, so a chart with no `page` renders exactly as it always has (ADR-0028,
    * no migration). Set by `page.set`.

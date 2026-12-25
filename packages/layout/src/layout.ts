@@ -84,6 +84,8 @@ export interface LayoutSystem {
   /** Units above the top staff line of an 8va line, and below the bottom staff line of an 8vb one. */
   ottavaAboveOffset?: number;
   ottavaBelowOffset?: number;
+  /** Units above the top staff line of the foot of the guitar chord diagrams' band (SIB2-311), when this system has diagrams. */
+  diagramOffset?: number;
   /** The hairpins on this system (SIB2-274); absent when there are none. */
   hairpins?: LayoutHairpin[];
   /** Units below the bottom staff line of the dynamics baseline, when the (top) staff has a dynamic or hairpin. */
@@ -128,6 +130,8 @@ export interface LayoutResult {
   time: TimeSignature;
   /** The score's chosen chord symbology (SIB2-163), carried for the engraver; absent is `standard`. */
   chordStyle?: ChordStylePreset;
+  /** The score asks for guitar chord diagrams over its chords (SIB2-311), carried for the engraver. */
+  chordDiagrams?: true;
   pages: LayoutPage[];
   systemCount: number;
 }
@@ -216,6 +220,8 @@ export function layout(score: Score, input: PageSpecInput = {}): LayoutResult {
           ottavaBelow: (ottavasBySystem.get(index) ?? []).some((line) => line.shift === 'down' && line.staff === undefined),
           hairpinBelow: (hairpinsBySystem.get(index) ?? []).some((line) => line.staff === undefined),
           hasChords: bars.some((bar) => bar.chords.length > 0 || bar.annotations.length > 0),
+          chordDiagrams: score.meta.chordDiagrams === true && bars.some((bar) => bar.chords.length > 0),
+          hasEnding: bars.some((bar) => bar.ending !== null),
           hasNavMark: bars.some((bar) => (bar.nav ?? []).length > 0),
           hasRehearsalMark:
             bars.some((bar) => hasMark(sectionStartingAt(score, bar.number))) ||
@@ -236,6 +242,7 @@ export function layout(score: Score, input: PageSpecInput = {}): LayoutResult {
         aboveStaff: vertical.aboveStaff,
         belowStaff: vertical.belowStaff,
         chordBaselineOffset: vertical.chordBaselineOffset,
+        ...(vertical.diagramOffset === undefined ? {} : { diagramOffset: vertical.diagramOffset }),
         staveY: 0,
         bars: layoutBars,
         ties: tiesBySystem.get(index) ?? [],
@@ -292,6 +299,7 @@ export function layout(score: Score, input: PageSpecInput = {}): LayoutResult {
     key: score.meta.key,
     time: score.meta.time,
     ...(score.meta.chordStyle === undefined ? {} : { chordStyle: score.meta.chordStyle }),
+    ...(score.meta.chordDiagrams === true ? { chordDiagrams: true as const } : {}),
     pages: paginate(score, built, spec),
     systemCount: built.length,
   };

@@ -95,6 +95,8 @@ export interface MetaSetPayload {
   layout?: 'lead-sheet' | 'score' | null;
   /** Print each part's name at the left of its staves (SIB2-286). `false` or null clears it. */
   showInstrumentNames?: boolean | null;
+  /** Draw a guitar chord diagram over each chord symbol that has one (SIB2-311). False or null clears it. */
+  chordDiagrams?: boolean | null;
   /** The tempo mark (SIB2-177): the beat and beats per minute. Null removes it. */
   tempo?: { unit: { value: number; dots?: number }; bpm: number } | null;
 }

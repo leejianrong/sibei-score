@@ -268,6 +268,12 @@
     await runOps([{ type: 'meta.set', payload: { layout: kind === 'lead-sheet' ? null : kind } }]);
   }
 
+  async function handleChordDiagrams(show: boolean): Promise<void> {
+    if (score === null || show === (score.meta.chordDiagrams === true)) return;
+    deselect();
+    await runOps([{ type: 'meta.set', payload: { chordDiagrams: show ? true : null } }]);
+  }
+
   async function handleInstrumentNames(show: boolean): Promise<void> {
     if (score === null || show === (score.meta.showInstrumentNames === true)) return;
     deselect();
@@ -2170,7 +2176,7 @@
 
       <RailPanel title="Chord symbols">
         {#snippet info()}
-          <p>How this chart prints its chords; the chord text is unchanged. A logged, undoable edit (<code>meta set --chord-style</code>).</p>
+          <p>How this chart prints its chords; the chord text is unchanged. A logged, undoable edit (<code>meta set --chord-style</code>). Diagrams are a suggested shape per chord, simplified where it has tensions, and left off a chord with no shape (<code>meta set --chord-diagrams</code>).</p>
         {/snippet}
         <select
           class="key-select"
@@ -2184,6 +2190,14 @@
           <option value="words">maj7 · min7 · m7♭5</option>
           <option value="real-book">MA7 · MI7 · MI7♭5</option>
         </select>
+        <label class="control-note"
+          ><input
+            type="checkbox"
+            aria-label="Print guitar chord diagrams"
+            checked={score?.meta.chordDiagrams === true}
+            disabled={saving}
+            onchange={(event) => void handleChordDiagrams((event.currentTarget as HTMLInputElement).checked)}
+          /> Guitar chord diagrams</label>
       </RailPanel>
 
       <RailPanel title="Face">
