@@ -6,6 +6,7 @@
    * (`s2.v2.bar3.beat1`) so it can never land on the first staff by default. A refused add (the beat is taken, the
    * pitch is not one) comes back through the bar panel's error line.
    */
+  import InfoTip from './InfoTip.svelte';
   import { untrack } from 'svelte';
   import type { NoteValue } from '@sibei/model';
   import type { NewItem } from '../lib/staff-edits.js';
@@ -54,7 +55,7 @@
 </script>
 
 <div class="new-item">
-  <span class="label">New item in bar {barNumber} · <b data-testid="new-item-lane">{laneText}</b></span>
+  <span class="field-head"><span class="label">New item in bar {barNumber} · <b data-testid="new-item-lane">{laneText}</b></span><InfoTip label="What this does"><p>Goes to the active staff and voice (change them in the rail, or click another staff). A beat that is taken in that voice is refused.</p></InfoTip></span>
   <div class="row">
     <input
       class="field beat"
@@ -78,12 +79,15 @@
     <button type="button" class="btn" disabled={saving || !beatValid || pitch.trim() === ''} onclick={() => put('note')}>New note</button>
     <button type="button" class="btn" disabled={saving || !beatValid} onclick={() => put('rest')}>New rest</button>
   </div>
-  <p class="note">
-    Goes to the active staff and voice (change them in the rail, or click another staff). A beat that is taken in that voice is refused.
-  </p>
 </div>
 
 <style>
+  .field-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
   .new-item {
     display: flex;
     flex-direction: column;
@@ -136,11 +140,5 @@
   .btn:disabled {
     opacity: 0.5;
     cursor: default;
-  }
-  .note {
-    margin: 0;
-    font-size: 11px;
-    color: var(--ink-faint);
-    line-height: 1.5;
   }
 </style>

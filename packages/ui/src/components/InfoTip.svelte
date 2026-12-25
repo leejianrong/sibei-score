@@ -82,4 +82,14 @@
   .tip-card :global(p) {
     margin: 0;
   }
+  .tip-card :global(p + p) {
+    margin-top: 6px;
+  }
+  .tip-card :global(b) {
+    font-weight: 600;
+  }
+  .tip-card :global(code) {
+    color: var(--accent);
+    font-size: 11px;
+  }
 </style>
