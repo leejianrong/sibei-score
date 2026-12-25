@@ -56,7 +56,7 @@ pnpm sbscore list
 | `--url <base>` / `SBSCORE_URL` | The API base URL. Defaults to `http://127.0.0.1:4321` (the `pnpm serve` default). A trailing slash is ignored. |
 | `--json` | Machine-readable JSON on stdout instead of the human text. On every verb. |
 | `--if-version N` | Optimistic concurrency on any verb that writes — see [Concurrency](#concurrency). |
-| `--bars 5-8` | On `show`: print only those bars (real addresses kept). |
+| `--bars 5-8` | On `show`: print only those bars (real addresses kept). The browser's **Copy for Claude** button quotes the selected bars as this same view, wrapped in a prompt (SIB2-301). |
 | `--dry-run` | On any verb that edits a chart: check the edit and print what it would change (and bars that would not fill the meter) without writing. The version is unchanged. |
 
 ## A whole chart from text
@@ -117,7 +117,7 @@ sbscore rm <id>                              # delete a chart (destroys its op l
 sbscore meta set <id> [--title T] [--subtitle S] [--composer C] [--arranger A] [--style S] [--key K] [--time 4/4]
                       [--footer TEXT] [--footer-pages first|last|all]
                       [--signature-policy every|first|page]
-                      [--chord-style standard|dash|words|real-book]
+                      [--chord-style standard|dash|words|real-book|nashville|roman]
                       [--layout lead-sheet|score]
                       [--instrument-names on|off]
                       [--tempo 4=120]
@@ -154,8 +154,12 @@ widen. Bar numbers stay on each system. It is a logged, undoable edit with a con
 rail, it shows in `show`, and MusicXML has no home for it.
 `--chord-style` chooses how the chart prints its chords, in the PDF and the browser alike (one render
 path, so they match byte for byte): `standard` (the default: `Δ7`, `m7`, `ø7`), `dash` (`Δ7`, `-7`,
-`-7♭5`), `words` (`maj7`, `min7`, `min7♭5`, `dim`, `aug`) or `real-book` (`MA7`, `MI7`, `MI7♭5`). It is
-a rendering choice only: the stored chord text, `show` and MusicXML are unchanged, and MusicXML does not
+`-7♭5`), `words` (`maj7`, `min7`, `min7♭5`, `dim`, `aug`) or `real-book` (`MA7`, `MI7`, `MI7♭5`). Two more draw the
+**root as its degree in the chart's key** (SIB2-310): `nashville` (`1Δ7`, `6m7`, `2m7`, `57`, `♭3`; the quality number is raised as usual) and `roman`
+(`IΔ7`, `vi7`, `ii7`, `V7`, `♭III`; lower case for a minor or diminished chord, which then has no `m`). A degree is the letter
+distance from the key's tonic plus the semitone offset from that major-scale degree, so `E♭` in C is `♭3`, and a minor key is read
+against the same major scale from its own tonic (`C` in A minor is `♭3`). Change the key and the numbers follow; a transposed part keeps
+its degrees. It is a rendering choice only: the stored chord text, `show` and MusicXML are unchanged, and MusicXML does not
 carry the style. `standard` clears it. It is a logged, undoable edit with a select in the score view's rail.
 
 `--layout` says how the systems of a chart with several staves are broken (ADR-0041 section 5): `lead-sheet`
@@ -281,6 +285,7 @@ sbscore chord set <id> <address> --text "F#m7b5" [--spell]      # upsert a chord
 sbscore chord rm  <id> <address>
 sbscore text set <id> <address> --text "(unis.)" [--until bar8]   # a text direction above the staff, optional dashed line
 sbscore text rm  <id> <address|annotation-id>
+sbscore nudge <id> <address|id> --dx 1.5 --dy -1 [--object text]   # move a chord or text by hand, staff spaces; 0 0 undoes it
 sbscore fermata set <id> <address>                               # a fermata over a note or rest
 sbscore fermata rm  <id> <address>
 sbscore grace add <id> <address> --pitch D5 [--dur 8|16|32] [--slash]   # a grace note before a note
@@ -309,6 +314,14 @@ A **text direction** — a cue, a tempo, "unis.", "solo on form" — is free tex
 band beside any chord at that beat, and `show` lists it under its bar with the beat and an `annotation-N`
 id, which `text rm` takes as well as the beat. MusicXML carries it as `<words>`. In the browser, select a
 bar: the Structure panel has a Text directions field.
+
+**Nudging** (SIB2-313): `sbscore nudge <id> bar4.beat1 --dx 1.5 --dy -1` moves the chord symbol at that beat by hand, in
+staff spaces (right and down are positive), and `--object text` moves the text direction there instead; `chord-7` and
+`annotation-3` name their own. The offset is stored on the object (`show` lists it as a `nudge` line under the bar),
+so it survives re-layout, a re-typed chord (`chord set`) and a transposed part, and it prints in the PDF and the browser
+alike. It is absolute: `--dx 0 --dy 0` puts the object back, and it is limited to 30 staff spaces either way. A nudge moves
+the symbol after spacing is done, so it never pushes a neighbour; a text direction's dashed line stays where it was.
+In the browser, select a chord: the inspector has Nudge arrows. Dynamics are not nudgeable yet.
 
 `--until bar8` (or a bare `8`) adds a **dashed continuation line** after the text, running to the end of bar 8
 and closing with a small hook: `text set <id> bar4.beat1 --text 'solo' --until bar8`. The line crosses barlines and
@@ -646,7 +659,7 @@ stdio, using the credential `sbscore auth login` stored (or `SBSCORE_TOKEN`) and
 { "mcpServers": { "sibei": { "command": "sbscore", "args": ["mcp", "--url", "https://sibei.example"] } } }
 ```
 
-Against a local `sbscore serve` it needs no credential at all. stdout is the protocol and nothing else.
+Against a local `sbscore serve` it needs no credential at all. stdout is the protocol and nothing else. Setting up ChatGPT, Claude and other clients, and what each tool does: [docs/mcp.md](mcp.md).
 
 The tools are the same on both: `list_scores`, `read_score` (the text projection, which prints the addresses a
 write accepts), `create_score`, `edit_score` (a batch at an `expectedVersion`), `undo`, `redo` and `export_score`

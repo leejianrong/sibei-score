@@ -165,7 +165,11 @@ export function engravePage(
 ): EngravedPage {
   const opts = { ...DEFAULT_OPTIONS, ...options };
   // The score's own chord symbology (SIB2-163) unless a caller named a style outright (the OMR corpus does).
-  if (options.chordStyle === undefined) opts.chordStyle = chordStyleForPreset(result.chordStyle);
+  if (options.chordStyle === undefined) {
+    const named = chordStyleForPreset(result.chordStyle);
+    // A degree style (SIB2-310) draws each root against the score's key; the key is the layout's, so a transposed part follows it.
+    opts.chordStyle = named.degrees === undefined ? named : { ...named, tonic: { step: result.key.tonic, alter: result.key.alter } };
+  }
   const page = result.pages[pageIndex];
   if (page === undefined) throw new Error(`no such page: ${pageIndex}`);
 
@@ -751,6 +755,8 @@ function engraveBar(
     text: string;
     plain: boolean;
     flagged: boolean;
+    /** Moved by hand from where it was placed, in staff spaces (SIB2-313). */
+    nudge?: { dx: number; dy: number };
     /** A text direction's dashed line, drawn after the text (SIB2-170). */
     line?: { endsHere: boolean };
   }[] = [];
@@ -892,6 +898,7 @@ function engraveBar(
           text: item.text,
           plain: false,
           flagged: item.flagged,
+          ...(item.nudge === undefined ? {} : { nudge: item.nudge }),
         });
         break;
 
@@ -904,6 +911,7 @@ function engraveBar(
           text: item.text,
           plain: true,
           flagged: item.flagged,
+          ...(item.nudge === undefined ? {} : { nudge: item.nudge }),
           ...(item.line === undefined ? {} : { line: item.line }),
         });
         break;
@@ -1098,17 +1106,19 @@ function engraveBar(
   // two (SIB2-165). Symbols that still touch are pushed right, never left over their own beat.
   const chordXs = chordPositions(chords, placed, bar, options.chordFontSize, options.chordStyle, mode.aligned);
   for (const [index, chord] of chords.entries()) {
-    const x = chordXs[index] ?? bar.x + bar.prefixWidth + units(1);
+    // A hand nudge (SIB2-313) moves the symbol and its wash after the spacing is done, so it never re-pushes a neighbour.
+    const x = (chordXs[index] ?? bar.x + bar.prefixWidth + units(1)) + units(chord.nudge?.dx ?? 0);
+    const y = bands.chordBaseline + units(chord.nudge?.dy ?? 0);
     // A flagged chord symbol or annotation gets a wash behind it (ADR-0019). Its box is
     // estimated from the character count, never measured (ADR-0015).
     if (chord.flagged) {
-      shading.push(flaggedChordShade(x, chord.text.length, bands.chordBaseline, options.chordFontSize));
+      shading.push(flaggedChordShade(x, chord.text.length, y, options.chordFontSize));
     }
     before.push(
       chordSymbol({
         text: chord.text,
         x,
-        y: bands.chordBaseline,
+        y,
         size: options.chordFontSize,
         plain: chord.plain,
         style: options.chordStyle,
