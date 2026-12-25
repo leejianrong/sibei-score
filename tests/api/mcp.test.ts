@@ -157,7 +157,7 @@ describe('the protocol', () => {
       expect(tool.annotations.openWorldHint, tool.name).toBe(false);
     }
     const readOnly = tools.filter((t) => t.annotations.readOnlyHint).map((t) => t.name);
-    expect(readOnly).toEqual(['list_scores', 'read_score', 'lint_score', 'export_score']);
+    expect(readOnly).toEqual(['list_scores', 'read_score', 'lint_score', 'check_bars', 'export_score']);
   });
 
   it('keeps every input schema to plain JSON Schema a strict client accepts (SIB2-300)', async () => {
