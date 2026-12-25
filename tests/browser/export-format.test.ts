@@ -44,9 +44,10 @@ describe('the export format toggle (V8e)', () => {
 
       await expect.poll(() => exportLink.getAttribute('href')).toContain('format=musicxml');
       expect(await exportLink.getAttribute('href')).not.toContain('format=pdf');
-      // The label follows the format, and the codec note appears.
+      // The label follows the format, and the codec note is one (i) away (SIB2-320).
       expect((await exportLink.textContent())?.trim()).toBe('Export MusicXML');
-      await expect.poll(() => page.locator('.control-note', { hasText: 'MusicXML is a codec' }).count()).toBe(1);
+      await page.locator('details[data-panel="Export"] .tip-btn').click();
+      await expect.poll(() => page.locator('.tip-card:popover-open').textContent()).toContain('MusicXML is a codec');
 
       // And the downloaded bytes really are MusicXML — the href resolves to the codec's output.
       const href = await exportLink.getAttribute('href');
