@@ -27,7 +27,7 @@ A planning note, not a decision of record.
 
 Closed since this page was written, by code only (none has been hand-tried): 1 playback, 2 MIDI export and keyboard input, 3 drag, 4 command palette and shortcuts, 6 jazz articulations. Open:
 
-5. **Chord notation systems**: only standard chord symbols. MuseScore adds Roman numerals and Nashville numbers (Add > Text) and fretboard diagrams.
+5. **Chord notation systems**: only standard chord symbols. MuseScore adds Roman numerals and Nashville numbers (Add > Text) and fretboard diagrams. Since this was written we have guitar diagrams (SIB2-311, `meta set --chord-diagrams`, a fixed table of movable shapes, not a custom-fingering editor); the numeral styles are SIB2-310.
 7. **Layout control**: no manual nudging of an object's position.
 8. **Parts**: instrument parts are a render-time view; MuseScore has linked parts (below).
 9. **Audio and video export, MEI, Braille**: MuseScore exports them (file-export page); we do not and have no plan to.

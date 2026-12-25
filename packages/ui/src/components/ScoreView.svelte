@@ -273,6 +273,12 @@
     await runOps([{ type: 'meta.set', payload: { layout: kind === 'lead-sheet' ? null : kind } }]);
   }
 
+  async function handleChordDiagrams(show: boolean): Promise<void> {
+    if (score === null || show === (score.meta.chordDiagrams === true)) return;
+    deselect();
+    await runOps([{ type: 'meta.set', payload: { chordDiagrams: show ? true : null } }]);
+  }
+
   async function handleInstrumentNames(show: boolean): Promise<void> {
     if (score === null || show === (score.meta.showInstrumentNames === true)) return;
     deselect();
@@ -2197,6 +2203,14 @@
           <option value="nashville">1 · 2m7 · ♭3 (Nashville numbers)</option>
           <option value="roman">I · ii7 · ♭III (Roman numerals)</option>
         </select>
+        <label class="control-note"
+          ><input
+            type="checkbox"
+            aria-label="Print guitar chord diagrams"
+            checked={score?.meta.chordDiagrams === true}
+            disabled={saving}
+            onchange={(event) => void handleChordDiagrams((event.currentTarget as HTMLInputElement).checked)}
+          /> Guitar chord diagrams</label>
       </RailPanel>
 
       <h2 class="rail-group">Page</h2>

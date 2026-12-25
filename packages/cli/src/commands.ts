@@ -117,6 +117,7 @@ const USAGE = `sbscore — a jazz lead sheet, from the command line
               [--chord-style standard|dash|words|real-book|nashville|roman]   how chords print: Δ/m7, -7, maj/min, MA7/MI7, 1/2m7, I/ii7
               [--layout lead-sheet|score]   how systems break: the four-bar grid, or by width (a score of several staves)
               [--instrument-names on|off]   print each part's name at the left of its staves (short names after the first system)
+              [--chord-diagrams on|off]   a guitar chord diagram over each chord symbol that has one
   sbscore page set <id> [--margins MM] [--margin-top|--margin-right|--margin-bottom|--margin-left MM]
               [--staff-size MM] [--system-gap MM]   page setup in millimetres; an empty value restores the default
   sbscore note add <id> <address> --pitch Eb5 --dur 8 [--accidental auto|show|hide|paren] [--spell] [--artic staccato,accent,marcato,scoop,plop,fall,doit]
@@ -1094,6 +1095,14 @@ async function meta(flags: Flags, client: Client, io: Io, json: boolean): Promis
       throw new CliError(EXIT.usage, 'usage', `--instrument-names takes on or off, not ${JSON.stringify(showNames)}`);
     }
     payload.showInstrumentNames = showNames === 'on';
+  }
+  // `--chord-diagrams on|off` draws a guitar chord diagram over each chord symbol that has one (SIB2-311).
+  const diagrams = flags.options.get('chord-diagrams');
+  if (diagrams !== undefined) {
+    if (diagrams !== 'on' && diagrams !== 'off') {
+      throw new CliError(EXIT.usage, 'usage', `--chord-diagrams takes on or off, not ${JSON.stringify(diagrams)}`);
+    }
+    payload.chordDiagrams = diagrams === 'on';
   }
   if (Object.keys(payload).length === 0) {
     throw new CliError(
