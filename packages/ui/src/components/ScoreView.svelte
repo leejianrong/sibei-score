@@ -79,6 +79,9 @@
   import ConnectionBanner from './ConnectionBanner.svelte';
   import RailPanel from './RailPanel.svelte';
   import InfoTip from './InfoTip.svelte';
+  import { CLI_BINARY } from '../lib/branding.js';
+  import { barsLabel, quotePrompt } from '../lib/prompt.js';
+  import type { QuotedBars } from '../lib/prompt.js';
   import SegmentedControl from './SegmentedControl.svelte';
   import SheetStack from './SheetStack.svelte';
   import SourcePane from './SourcePane.svelte';
@@ -86,7 +89,7 @@
   import { hashOf } from '../lib/routing.js';
   import NoteInputPanel from './NoteInputPanel.svelte';
   import SelectionPanel from './SelectionPanel.svelte';
-  import { countNotes, edgeItem, itemsBetween, itemsInBars, itemsInStaff, liveItems, neighbourItem, selectionOps, selectionSpan } from '../lib/selection.js';
+  import { countNotes, edgeItem, itemsBetween, itemsInBars, itemsInStaff, liveItems, neighbourItem, selectionBars, selectionOps, selectionSpan } from '../lib/selection.js';
   import { clipboard, clipSummary, clipText, parseClipText, pasteOp } from '../lib/clipboard.js';
   import { copyRange } from '@sibei/model';
   import type { Clip } from '@sibei/model';
@@ -523,6 +526,33 @@
   function announce(text: string): void {
     liveMessage = '';
     void tick().then(() => (liveMessage = text));
+  }
+
+  // "Copy for Claude" (SIB2-301): the bars of whatever is selected, quoted as a prompt for an agent.
+  let copiedBars = $state(false);
+  const quoteBars = $derived.by((): QuotedBars | null => {
+    if (score === null) return null;
+    if (pickedIds.length > 0) return selectionBars(score, pickedIds);
+    if (barSel !== null) return { first: barSel.barNumber, last: barSel.barNumber };
+    if (chordSelection !== null) {
+      const found = /bar(\d+)/.exec(chordSelection.addr);
+      return found === null ? null : { first: Number(found[1]), last: Number(found[1]) };
+    }
+    return null;
+  });
+  async function copyForClaude(): Promise<void> {
+    if (score === null || quoteBars === null) return;
+    const text = quotePrompt(score, version, quoteBars);
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      // No clipboard permission (an insecure origin, or a denied prompt): say so instead of pretending.
+      announce('Could not copy: the browser refused clipboard access');
+      return;
+    }
+    copiedBars = true;
+    announce(`Copied bars ${barsLabel(quoteBars)} for Claude`);
+    setTimeout(() => (copiedBars = false), 1600);
   }
   // The text projection `sbscore show` prints (ADR-0009): the sheet's text alternative, kept off-screen beside it.
   const projection = $derived(score === null ? '' : projectScore(score));
@@ -1811,6 +1841,16 @@
 
       <div class="group rail-selected" bind:this={selectedPane} data-testid="selected-pane">
         <h3>Selected</h3>
+        {#if quoteBars !== null}
+          <div class="quote">
+            <button type="button" class="quote-btn" onclick={() => void copyForClaude()}>
+              {copiedBars ? 'Copied' : 'Copy for Claude'}
+            </button>
+            <InfoTip label="What this copies">
+              <p>Puts the selected bars on the clipboard as a prompt: their text view with the real addresses, the chart's version, and a line to finish. <code>{CLI_BINARY} show {score.id} --bars {barsLabel(quoteBars)}</code> prints the same view.</p>
+            </InfoTip>
+          </div>
+        {/if}
         {#if chordSelection !== null}
           {#key `${chordSelection.mode}:${chordSelection.addr}`}
             <ChordInspector
@@ -2531,6 +2571,7 @@
     padding: 22px 22px 12px;
   }
   .rail > .rail-selected {
+    position: relative;
     border-top: 0;
     flex: none;
     max-height: 60%;
@@ -2538,6 +2579,32 @@
     padding: 12px 22px 16px;
     background: var(--panel-2);
     border-bottom: 1px solid var(--rule);
+  }
+  .quote {
+    position: absolute;
+    top: 9px;
+    right: 22px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .quote-btn {
+    font: inherit;
+    font-size: 11px;
+    padding: 3px 9px;
+    border: 1px solid var(--rule);
+    border-radius: 5px;
+    background: transparent;
+    color: var(--ink-soft);
+    cursor: pointer;
+  }
+  .quote-btn:hover {
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+  .quote-btn:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
   }
   .rail-scroll {
     flex: 1 1 auto;

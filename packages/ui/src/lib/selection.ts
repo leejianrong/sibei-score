@@ -96,6 +96,13 @@ export function countNotes(score: Score, ids: readonly Id[]): number {
   return entries(score).filter((entry) => wanted.has(entry.id) && entry.kind === 'note').length;
 }
 
+/** The first and last bar the given items sit in (any staff), or `null` when none is in the score (SIB2-301). */
+export function selectionBars(score: Score, ids: readonly Id[]): { first: number; last: number } | null {
+  const wanted = new Set(ids);
+  const bars = entries(score).filter((entry) => wanted.has(entry.id)).map((entry) => entry.bar);
+  return bars.length === 0 ? null : { first: Math.min(...bars), last: Math.max(...bars) };
+}
+
 /**
  * The span the selected items cover, as the `ClipSpec` that copies them, and the position just after it (for Duplicate).
  * One staff: the first picked item's. `null` when none of the ids is in the score.
