@@ -64,6 +64,7 @@ export const RAIL_PANELS: readonly string[] = [
   'Bar numbers',
   'Transposing parts',
   'Part',
+  'Mixer',
   'Export',
 ];
 
@@ -124,6 +125,7 @@ const OPS: Command[] = [
   panel('Choose the paper size', 'Paper', [], 'a4 letter'),
   panel('Preview a transposing instrument part', 'Part', [], 'concert written Bb Eb'),
   panel('Transposing parts', 'Transposing parts', [], 'concert pitch written'),
+  panel('Mute, solo or change the sound of a part', 'Mixer', [], 'playback volume sound instrument listen balance'),
   panel('Export as PDF or MusicXML', 'Export', [], 'print download save musicxml midi'),
 ];
 

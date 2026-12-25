@@ -18,7 +18,7 @@ A planning note, not a decision of record.
 | MusicXML in/out, PDF out | yes | yes |
 | Jazz chord typography | partial | yes, our own grammar and engraver |
 | Undo/redo, live multi-surface editing | undo only | op log, browser, CLI and MCP |
-| Playback with a cursor; MIDI export; MIDI keyboard input | yes | yes (playbackPlan and browser playback; `export --midi`; Web MIDI into note input), **never heard or tried by a human** |
+| Playback with a cursor; MIDI export; MIDI keyboard input | yes | yes (playbackPlan and browser playback; `export --midi`; Web MIDI into note input), **never heard or tried by a human**. The rail's Mixer panel (SIB2-312) mutes, solos, sets volume and picks a synthesised sound per part and for the chords; it is a way of listening kept in the browser per chart, not stored in the chart, and the sounds are oscillator stand-ins, not instrument samples |
 | Drag to move or re-pitch a note | yes | yes (SIB2-307, one undo step); not tried by a human |
 | Searchable commands, rebindable shortcuts | shortcuts yes; no command search found in the handbook | Ctrl/⌘ K palette and rebinding (SIB2-308); not tried by a human |
 | Authoring by an LLM | no | yes (epic E13) |

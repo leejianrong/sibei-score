@@ -56,6 +56,8 @@
   import { barAt, barBoxFor, pageBarBoxes } from '../lib/bar-hit.js';
   import { playbackPlan } from '@sibei/music';
   import { canPlay, startPlayback } from '../lib/playback.js';
+  import { SOUNDS, loadMix, mixFor, saveMix } from '../lib/mixer.js';
+  import type { ChannelMix, Mix } from '../lib/mixer.js';
   import { listenToMidi } from '../lib/midi-input.js';
   import type { Player } from '../lib/playback.js';
   import { FIRST_LANE, clampLane, laneLabel, needsQualifier, notePinnedIn, qualifierOf, staffClef, tupletOf } from '../lib/lanes.js';
@@ -444,6 +446,27 @@
   function stopPlayback(): void {
     player?.stop();
   }
+
+  // The mixer (SIB2-312): a way of listening kept in this browser per chart, never an op. `mixer` is what was chosen;
+  // `shownMix` is that over the channels the chart really has, so a new part appears with its defaults.
+  const playChannels = $derived(score === null ? [] : playbackPlan(score).channels);
+  let mixer = $state<Mix>({});
+  let mixerFor: string | null = null;
+  $effect(() => {
+    const id = score?.id ?? null;
+    if (id !== mixerFor) {
+      mixerFor = id;
+      mixer = id === null ? {} : loadMix(id);
+    }
+  });
+  const shownMix = $derived(mixFor(playChannels, mixer));
+  function setChannel(id: string, patch: Partial<ChannelMix>): void {
+    const current = shownMix[id];
+    if (current === undefined || score === null) return;
+    mixer = { ...shownMix, [id]: { ...current, ...patch } };
+    saveMix(score.id, mixer);
+    player?.setMix(mixer);
+  }
   function togglePlay(): void {
     if (playing) return stopPlayback();
     if (score === null || !canPlay()) return;
@@ -456,7 +479,7 @@
         playingBar = null;
         player = null;
       },
-    });
+    }, shownMix);
   }
   $effect(() => () => player?.stop());
   const playOverlay = $derived.by(() => {
@@ -2354,6 +2377,48 @@
         {/if}
       </RailPanel>
 
+      {#if playChannels.length > 0 && canPlay()}
+        <RailPanel title="Mixer">
+          {#snippet info()}
+            <p>Mute, solo, volume and sound for each part and the chords. A way of listening, kept in this browser for this chart; nothing is stored in the chart. The sounds are synthesised stand-ins, not instrument samples, and a new sound is heard from the next Play.</p>
+          {/snippet}
+          <ul class="mixer">
+            {#each playChannels as channel (channel.id)}
+              {@const mine = shownMix[channel.id]}
+              {#if mine !== undefined}
+                <li class="mix-row" data-channel={channel.id}>
+                  <span class="mix-name">{channel.label}</span>
+                  <span class="mix-toggles">
+                    <button type="button" class="mix-btn" aria-pressed={mine.mute} aria-label={`Mute ${channel.label}`} onclick={() => setChannel(channel.id, { mute: !mine.mute })}>M</button>
+                    <button type="button" class="mix-btn" aria-pressed={mine.solo} aria-label={`Solo ${channel.label}`} onclick={() => setChannel(channel.id, { solo: !mine.solo })}>S</button>
+                  </span>
+                  <input
+                    class="mix-volume"
+                    type="range"
+                    min="0"
+                    max="1"
+                    step="0.05"
+                    aria-label={`Volume of ${channel.label}`}
+                    value={mine.volume}
+                    oninput={(event) => setChannel(channel.id, { volume: Number((event.currentTarget as HTMLInputElement).value) })}
+                  />
+                  <select
+                    class="mix-sound"
+                    aria-label={`Sound of ${channel.label}`}
+                    value={mine.sound}
+                    onchange={(event) => setChannel(channel.id, { sound: (event.currentTarget as HTMLSelectElement).value as ChannelMix['sound'] })}
+                  >
+                    {#each SOUNDS as sound (sound.id)}
+                      <option value={sound.id}>{sound.label}</option>
+                    {/each}
+                  </select>
+                </li>
+              {/if}
+            {/each}
+          </ul>
+        </RailPanel>
+      {/if}
+
       <RailPanel title="Export" open plain>
         {#snippet info()}
           {#if format === 'pdf'}
@@ -3025,6 +3090,59 @@
     font-size: 11px;
     color: var(--ink-faint);
     letter-spacing: 0.05em;
+  }
+  .mixer {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .mix-row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    grid-template-areas: 'name toggles' 'volume volume' 'sound sound';
+    gap: 4px 8px;
+    align-items: center;
+  }
+  .mix-name {
+    grid-area: name;
+    font-size: 13px;
+    color: var(--ink);
+  }
+  .mix-toggles {
+    grid-area: toggles;
+    display: flex;
+    gap: 3px;
+  }
+  .mix-btn {
+    width: 24px;
+    height: 22px;
+    padding: 0;
+    font: inherit;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--ink-soft);
+    background: none;
+    border: 1px solid var(--rule);
+    border-radius: 3px;
+    cursor: pointer;
+  }
+  .mix-btn[aria-pressed='true'] {
+    color: var(--paper);
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+  .mix-volume {
+    grid-area: volume;
+    width: 100%;
+    accent-color: var(--accent);
+  }
+  .mix-sound {
+    grid-area: sound;
+    font: inherit;
+    font-size: 12px;
   }
   .play-btn {
     background: none;
