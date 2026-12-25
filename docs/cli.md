@@ -281,6 +281,7 @@ sbscore chord set <id> <address> --text "F#m7b5" [--spell]      # upsert a chord
 sbscore chord rm  <id> <address>
 sbscore text set <id> <address> --text "(unis.)" [--until bar8]   # a text direction above the staff, optional dashed line
 sbscore text rm  <id> <address|annotation-id>
+sbscore nudge <id> <address|id> --dx 1.5 --dy -1 [--object text]   # move a chord or text by hand, staff spaces; 0 0 undoes it
 sbscore fermata set <id> <address>                               # a fermata over a note or rest
 sbscore fermata rm  <id> <address>
 sbscore grace add <id> <address> --pitch D5 [--dur 8|16|32] [--slash]   # a grace note before a note
@@ -309,6 +310,14 @@ A **text direction** — a cue, a tempo, "unis.", "solo on form" — is free tex
 band beside any chord at that beat, and `show` lists it under its bar with the beat and an `annotation-N`
 id, which `text rm` takes as well as the beat. MusicXML carries it as `<words>`. In the browser, select a
 bar: the Structure panel has a Text directions field.
+
+**Nudging** (SIB2-313): `sbscore nudge <id> bar4.beat1 --dx 1.5 --dy -1` moves the chord symbol at that beat by hand, in
+staff spaces (right and down are positive), and `--object text` moves the text direction there instead; `chord-7` and
+`annotation-3` name their own. The offset is stored on the object (`show` lists it as a `nudge` line under the bar),
+so it survives re-layout, a re-typed chord (`chord set`) and a transposed part, and it prints in the PDF and the browser
+alike. It is absolute: `--dx 0 --dy 0` puts the object back, and it is limited to 30 staff spaces either way. A nudge moves
+the symbol after spacing is done, so it never pushes a neighbour; a text direction's dashed line stays where it was.
+In the browser, select a chord: the inspector has Nudge arrows. Dynamics are not nudgeable yet.
 
 `--until bar8` (or a bare `8`) adds a **dashed continuation line** after the text, running to the end of bar 8
 and closing with a small hook: `text set <id> bar4.beat1 --text 'solo' --until bar8`. The line crosses barlines and

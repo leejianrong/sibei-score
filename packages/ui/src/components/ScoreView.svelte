@@ -607,6 +607,17 @@
     return false;
   }
 
+  /** Where a chord was moved by hand, from the stored score by id (SIB2-313). */
+  function chordNudged(chordId: Id): { dx: number; dy: number } | null {
+    if (score === null) return null;
+    for (const bar of barViews(score)) {
+      for (const chord of bar.chords) {
+        if (chord.id === chordId) return chord.nudge ?? null;
+      }
+    }
+    return null;
+  }
+
   const rangeOverlay = $derived.by(() => {
     if (rangeId === null || rangePage === null) return null;
     const page = pages[rangePage];
@@ -707,6 +718,7 @@
       barNumber: chordSel.barNumber,
       beat: chordSel.beat,
       spellingPinned: chordSel.chordId === null ? false : chordPinned(chordSel.chordId),
+      nudge: chordSel.chordId === null ? null : chordNudged(chordSel.chordId),
     };
   });
 
@@ -1377,6 +1389,11 @@
     await runOps([{ type: 'transpose', payload: { to: target.key } }]);
   }
 
+  async function handleChordNudge(dx: number, dy: number): Promise<void> {
+    if (score === null || chordSel === null) return;
+    await runOps([{ type: 'nudge.set', target: chordSel.addr, payload: { object: 'chord', dx, dy } }], true);
+  }
+
   async function handleChordRemove(): Promise<void> {
     if (score === null || chordSel === null || chordSel.mode !== 'edit') return;
     await runOps([{ type: 'chord.rm', target: chordSel.addr }]);
@@ -1820,6 +1837,7 @@
               error={saveError}
               onsave={handleChordSave}
               onremove={handleChordRemove}
+              onnudge={handleChordNudge}
               ondeselect={deselect}
               onreload={handleReload}
             />

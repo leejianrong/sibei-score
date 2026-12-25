@@ -272,10 +272,25 @@ export interface Tuplet {
  * input: unparseable text is kept and flagged, never rejected (ADR-0012). Parsing to
  * structure arrives with the `music` package in V5.
  */
+/**
+ * A by-hand move of a chord symbol or text direction from where layout put it (SIB2-313), in staff spaces: `dx` to the
+ * right, `dy` downward (SVG's y). Optional-and-absent, so no stored document changes (ADR-0028); `nudge.set` with 0, 0
+ * removes it. It rides on the object, so it survives re-layout, a changed bar width and a transposed render.
+ */
+export interface Nudge {
+  dx: number;
+  dy: number;
+}
+
+/** The furthest a nudge may move an object, in staff spaces: far enough to clear a crowded bar, never off the page. */
+export const NUDGE_LIMIT = 30;
+
 export interface Chord {
   id: Id;
   onset: number;
   text: string;
+  /** Moved by hand from its laid-out place (SIB2-313). */
+  nudge?: Nudge;
   /**
    * An explicit spelling that survives transposition (ADR-0017), the chord counterpart of a note's
    * `spellingPinned`. When set, the root (and any slash bass) keep their spelled interval under
@@ -293,6 +308,8 @@ export interface Annotation {
   id: Id;
   onset: number;
   text: string;
+  /** Moved by hand from its laid-out place (SIB2-313). */
+  nudge?: Nudge;
   confidence: Confidence;
   review: Review;
   /**

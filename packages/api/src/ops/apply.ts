@@ -22,6 +22,7 @@ import {
   orderedItems,
   MAX_FOOTER_LENGTH,
   SCHEMA_VERSION,
+  NUDGE_LIMIT,
   makeBar,
   makeAnnotation,
   makeChord,
@@ -111,6 +112,7 @@ import { isControlOperation } from './operations.js';
 import type {
   ChordSetPayload,
   TextSetPayload,
+  NudgeSetPayload,
   TupletSetPayload,
   MetaSetPayload,
   NoteAddPayload,
@@ -232,6 +234,8 @@ function dispatch(score: Score | null, operation: Operation): Applied {
       return setText(score, operation.target, operation.payload);
     case 'text.rm':
       return removeText(score, operation.target);
+    case 'nudge.set':
+      return setNudge(score, operation.target, operation.payload);
     case 'transpose':
       return transpose(score, operation.payload);
     case 'section.set':
@@ -994,7 +998,11 @@ function setChord(score: Score, target: string, payload: ChordSetPayload): Appli
   // An upsert keeps the pin it does not touch: re-typing the text without `--spell` leaves an
   // existing pin as it was, and `--spell` sets it either way (ADR-0017).
   const spellingPinned = payload.spellingPinned ?? existing?.spellingPinned ?? false;
-  const chord = makeChord({ id, onset: position.onset, text, spellingPinned, review: chordReview(text) });
+  // A re-typed chord keeps where it was nudged to (SIB2-313).
+  const chord = {
+    ...makeChord({ id, onset: position.onset, text, spellingPinned, review: chordReview(text) }),
+    ...(existing?.nudge === undefined ? {} : { nudge: existing.nudge }),
+  };
 
   return {
     score: mapBar(score, position.bar.id, (bar) => ({
@@ -1043,6 +1051,7 @@ function setText(score: Score, target: string, payload: TextSetPayload): Applied
   const lineEndBarId = nextLineEnd(score, position.bar, existing, payload);
   const annotation = {
     ...makeAnnotation({ id, onset: position.onset, text }),
+    ...(existing?.nudge === undefined ? {} : { nudge: existing.nudge }),
     ...(lineEndBarId === undefined ? {} : { lineEndBarId }),
   };
   return {
@@ -1080,6 +1089,64 @@ function nextLineEnd(
 }
 
 /** Remove a direction by its id (`annotation-3`, which `show` prints) or by the beat it sits on. */
+/**
+ * `nudge.set` (SIB2-313): record a hand offset on a chord symbol or text direction. Absolute and rounded to a
+ * hundredth of a staff space, bounded by `NUDGE_LIMIT`; 0, 0 removes it, so the stored document has no field for an
+ * object that was never moved (ADR-0028). Only the offset changes: id, text, flags and pins are untouched.
+ */
+function setNudge(score: Score, target: string, payload: NudgeSetPayload): Applied {
+  const dx = nudgeAmount(payload.dx, 'dx');
+  const dy = nudgeAmount(payload.dy, 'dy');
+  const address = parseAddress(target);
+  const wantsText = payload.object === 'text' || (address.form === 'id' && address.id.startsWith('annotation-'));
+  if (payload.object !== undefined && payload.object !== 'chord' && payload.object !== 'text') {
+    throw new OperationError({ kind: 'validation', detail: `object must be chord or text, not ${JSON.stringify(payload.object)}` });
+  }
+
+  let found: { bar: BarView; object: Chord | Annotation } | null = null;
+  if (address.form === 'id') {
+    for (const bar of barViews(score)) {
+      const object = (wantsText ? bar.annotations : bar.chords).find((candidate) => candidate.id === address.id);
+      if (object !== undefined) found = { bar, object };
+    }
+  } else if (address.form === 'beat') {
+    const position = resolvePosition(score, address, 'harmony');
+    const object = (wantsText ? position.bar.annotations : position.bar.chords).find((candidate) => candidate.onset === position.onset);
+    if (object !== undefined) found = { bar: position.bar, object };
+  }
+  if (found === null) {
+    throw new OperationError({
+      kind: 'validation',
+      detail: `there is no ${wantsText ? 'text direction' : 'chord symbol'} at ${target} to move; name one by its id or its bar and beat, as in bar4.beat1${wantsText ? '' : ' (add "object": "text" for a text direction)'}`,
+    });
+  }
+  const { bar: owner, object } = found;
+  const moved = dx === 0 && dy === 0 ? undefined : { dx, dy };
+  const withNudge = <T extends Chord | Annotation>(item: T): T => {
+    const { nudge: _previous, ...rest } = item;
+    return (moved === undefined ? rest : { ...rest, nudge: moved }) as T;
+  };
+  return {
+    score: mapBar(score, owner.id, (bar) =>
+      wantsText
+        ? { ...bar, annotations: bar.annotations.map((item) => (item.id === object.id ? withNudge(item) : item)) }
+        : { ...bar, chords: bar.chords.map((item) => (item.id === object.id ? withNudge(item) : item)) },
+    ),
+    operation: { type: 'nudge.set', target, payload: { ...payload, dx, dy, object: wantsText ? 'text' : 'chord' } },
+    changed: [object.id],
+  };
+}
+
+function nudgeAmount(value: unknown, name: string): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    throw new OperationError({ kind: 'validation', detail: `${name} must be a number of staff spaces, as in 1.5 or -2` });
+  }
+  if (Math.abs(value) > NUDGE_LIMIT) {
+    throw new OperationError({ kind: 'validation', detail: `${name} must be within ${NUDGE_LIMIT} staff spaces either way, not ${value}` });
+  }
+  return Math.round(value * 100) / 100 + 0;
+}
+
 function removeText(score: Score, target: string): Applied {
   const address = parseAddress(target);
   let found: { bar: BarView; annotation: Annotation } | null = null;

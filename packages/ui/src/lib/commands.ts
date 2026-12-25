@@ -102,6 +102,7 @@ const OPS: Command[] = [
   selection('Add or remove a bar', ['bar.add', 'bar.rm'], BAR, 'measure insert delete'),
   selection('Add text above a bar', ['text.set', 'text.rm'], BAR, 'annotation direction words expression'),
   // Chord symbols
+  selection('Nudge a chord symbol', ['nudge.set'], CHORD, 'move offset position shift adjust collision overlap'),
   selection('Edit a chord symbol', ['chord.set', 'chord.rm'], CHORD, 'harmony changes Cmaj7 Dm7 change fix'),
   // The rail
   panel('Transpose the chart', 'Transpose', ['transpose'], 'key up down semitone'),
