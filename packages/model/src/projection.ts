@@ -78,6 +78,7 @@ export function projectScore(score: Score, options: ProjectionOptions = {}): str
   if (score.meta.chordStyle !== undefined) lines.push(`  chord style: ${score.meta.chordStyle}`);
   if (score.meta.layout === 'score') lines.push('  layout: score (systems break by width)');
   if (score.meta.showInstrumentNames === true) lines.push('  instrument names: shown');
+  if (score.meta.chordDiagrams === true) lines.push('  chord diagrams: shown');
   if (score.meta.page !== undefined) lines.push(`  page: ${pageText(score.meta.page)}`);
 
   // The wording lives in `review.ts`, not here, because the score rail says the same sentence

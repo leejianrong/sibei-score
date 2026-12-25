@@ -545,6 +545,7 @@ export interface MetaSetPayload {
   layout?: 'lead-sheet' | 'score' | null;
   /** Print each part's name at the left of its staves (SIB2-286). */
   showInstrumentNames?: boolean | null;
+  chordDiagrams?: boolean | null;
   /** The tempo mark (SIB2-177); null removes it. */
   tempo?: { unit: { value: number; dots: number }; bpm: number } | null;
 }
