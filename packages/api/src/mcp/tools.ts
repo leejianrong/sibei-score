@@ -1,4 +1,4 @@
-import { lintScore, projectScore } from '@sibei/model';
+import { TICKS_PER_QUARTER, invalidBars, lintScore, projectScore, reviewSummary } from '@sibei/model';
 import type { Score } from '@sibei/model';
 import { EXPORT_FONTS, EXPORT_FORMATS, EXPORT_INSTRUMENTS, EXPORT_PAPERS } from '../export/export.js';
 import { parseChartText } from '../ops/chart-text.js';
@@ -222,6 +222,30 @@ export const MCP_TOOLS: readonly McpTool[] = [
     async run(backend, args) {
       const record = await backend.read(text(args, 'id', true)!);
       return json({ version: record.version, findings: lintScore(record.score) });
+    },
+  },
+  {
+    name: 'check_bars',
+    description:
+      'List only the bars that do not fill the meter: each with its number, whether it is `under` or `over`, and by how ' +
+      'many quarter-note beats. Cheap to call after an edit, instead of reading the whole chart. Empty bars and a pickup ' +
+      'are not listed. `ok` is false when anything at all is flagged for review (an unparsed chord counts), so read the ' +
+      'chart then. Nothing is changed.',
+    inputSchema: { type: 'object', required: ['id'], properties: { id: ID }, additionalProperties: false },
+    access: 'read',
+    async run(backend, args) {
+      const record = await backend.read(text(args, 'id', true)!);
+      const review = reviewSummary(record.score);
+      return json({
+        version: record.version,
+        ok: !review.anythingFlagged,
+        meterNote: review.meterNote,
+        invalidBars: invalidBars(record.score).map((bar) => ({
+          bar: bar.barNumber,
+          status: bar.status,
+          beats: Math.abs(bar.actual - bar.expected) / TICKS_PER_QUARTER,
+        })),
+      });
     },
   },
   {
