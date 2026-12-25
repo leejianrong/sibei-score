@@ -604,9 +604,9 @@ export type SignaturePolicy = 'every' | 'first' | 'page';
 export const SIGNATURE_POLICIES: readonly SignaturePolicy[] = ['every', 'first', 'page'];
 
 /** The named chord symbologies. `standard` is the default and is stored as absence. */
-export type ChordStylePreset = 'standard' | 'dash' | 'words' | 'real-book';
+export type ChordStylePreset = 'standard' | 'dash' | 'words' | 'real-book' | 'nashville' | 'roman';
 
-export const CHORD_STYLE_PRESETS: readonly ChordStylePreset[] = ['standard', 'dash', 'words', 'real-book'];
+export const CHORD_STYLE_PRESETS: readonly ChordStylePreset[] = ['standard', 'dash', 'words', 'real-book', 'nashville', 'roman'];
 
 /** Which pages carry the footer. `all` is the default a plain `--footer` means. */
 export type FooterPages = 'first' | 'last' | 'all';

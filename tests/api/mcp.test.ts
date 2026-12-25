@@ -149,6 +149,47 @@ describe('the protocol', () => {
     expect(edit.inputSchema.properties.operations.items.properties.type.enum).not.toContain('score.import');
   });
 
+  it('marks reads as read-only and nothing as destructive, so a client can decide when to ask (SIB2-300)', async () => {
+    const { token } = await userWithToken('alice');
+    const tools = (await rpc(token, 'tools/list')).json().result.tools as { name: string; annotations: Record<string, boolean> }[];
+    for (const tool of tools) {
+      expect(tool.annotations.destructiveHint, tool.name).toBe(false);
+      expect(tool.annotations.openWorldHint, tool.name).toBe(false);
+    }
+    const readOnly = tools.filter((t) => t.annotations.readOnlyHint).map((t) => t.name);
+    expect(readOnly).toEqual(['list_scores', 'read_score', 'lint_score', 'check_bars', 'export_score']);
+  });
+
+  it('keeps every input schema to plain JSON Schema a strict client accepts (SIB2-300)', async () => {
+    const { token } = await userWithToken('alice');
+    const tools = (await rpc(token, 'tools/list')).json().result.tools as { name: string; inputSchema: Record<string, unknown> }[];
+    const banned = ['$ref', '$defs', 'oneOf', 'anyOf', 'allOf', 'not', 'patternProperties'];
+    const walk = (node: unknown, where: string): void => {
+      if (Array.isArray(node)) return node.forEach((n, i) => walk(n, `${where}[${i}]`));
+      if (typeof node !== 'object' || node === null) return;
+      const schema = node as Record<string, unknown>;
+      for (const key of banned) expect(schema, `${where} uses ${key}`).not.toHaveProperty(key);
+      if (schema.type === 'array') expect(schema, `${where} is an array with no items`).toHaveProperty('items');
+      if (schema.type === 'object' && schema.properties !== undefined) {
+        const names = Object.keys(schema.properties as object);
+        for (const required of (schema.required as string[] | undefined) ?? []) {
+          expect(names, `${where} requires ${required} but does not define it`).toContain(required);
+        }
+        for (const [name, child] of Object.entries(schema.properties as Record<string, Record<string, unknown>>)) {
+          expect(child.type !== undefined || child.enum !== undefined, `${where}.${name} has no type`).toBe(true);
+          walk(child, `${where}.${name}`);
+        }
+      }
+      if (schema.items !== undefined) walk(schema.items, `${where}.items`);
+    };
+    for (const tool of tools) {
+      expect(tool.name, 'tool name').toMatch(/^[a-zA-Z0-9_-]{1,64}$/);
+      expect(tool.inputSchema.type, tool.name).toBe('object');
+      expect(tool.inputSchema.additionalProperties, tool.name).toBe(false);
+      walk(tool.inputSchema, tool.name);
+    }
+  });
+
   it('answers an unknown method and an unknown tool as JSON-RPC errors', async () => {
     const { token } = await userWithToken('alice');
     expect((await rpc(token, 'resources/list')).json().error.code).toBe(-32601);

@@ -109,10 +109,14 @@ async function handleOne(message: unknown, session: McpSession): Promise<JsonRpc
       return isNotification ? null : { jsonrpc: '2.0', id: message.id ?? null, result: {} };
     case 'tools/list': {
       if (isNotification) return null;
-      const tools = MCP_TOOLS.filter((tool) => session.can(tool.access)).map(({ name, description, inputSchema }) => ({
+      const tools = MCP_TOOLS.filter((tool) => session.can(tool.access)).map(({ name, description, inputSchema, access }) => ({
         name,
         description,
         inputSchema,
+        // Tool annotations (MCP 2025-03-26): a client asks before running a tool that may change something and
+        // can skip the question for one that only reads. A write here is an undoable batch (ADR-0003), so none
+        // is destructive; nothing reaches outside the library, so none is open-world.
+        annotations: { readOnlyHint: access === 'read', destructiveHint: false, openWorldHint: false },
       }));
       return { jsonrpc: '2.0', id: message.id ?? null, result: { tools } };
     }

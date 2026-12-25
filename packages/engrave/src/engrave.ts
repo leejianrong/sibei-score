@@ -165,7 +165,11 @@ export function engravePage(
 ): EngravedPage {
   const opts = { ...DEFAULT_OPTIONS, ...options };
   // The score's own chord symbology (SIB2-163) unless a caller named a style outright (the OMR corpus does).
-  if (options.chordStyle === undefined) opts.chordStyle = chordStyleForPreset(result.chordStyle);
+  if (options.chordStyle === undefined) {
+    const named = chordStyleForPreset(result.chordStyle);
+    // A degree style (SIB2-310) draws each root against the score's key; the key is the layout's, so a transposed part follows it.
+    opts.chordStyle = named.degrees === undefined ? named : { ...named, tonic: { step: result.key.tonic, alter: result.key.alter } };
+  }
   const page = result.pages[pageIndex];
   if (page === undefined) throw new Error(`no such page: ${pageIndex}`);
 

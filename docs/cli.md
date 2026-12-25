@@ -56,7 +56,7 @@ pnpm sbscore list
 | `--url <base>` / `SBSCORE_URL` | The API base URL. Defaults to `http://127.0.0.1:4321` (the `pnpm serve` default). A trailing slash is ignored. |
 | `--json` | Machine-readable JSON on stdout instead of the human text. On every verb. |
 | `--if-version N` | Optimistic concurrency on any verb that writes — see [Concurrency](#concurrency). |
-| `--bars 5-8` | On `show`: print only those bars (real addresses kept). |
+| `--bars 5-8` | On `show`: print only those bars (real addresses kept). The browser's **Copy for Claude** button quotes the selected bars as this same view, wrapped in a prompt (SIB2-301). |
 | `--dry-run` | On any verb that edits a chart: check the edit and print what it would change (and bars that would not fill the meter) without writing. The version is unchanged. |
 
 ## A whole chart from text
@@ -117,7 +117,7 @@ sbscore rm <id>                              # delete a chart (destroys its op l
 sbscore meta set <id> [--title T] [--subtitle S] [--composer C] [--arranger A] [--style S] [--key K] [--time 4/4]
                       [--footer TEXT] [--footer-pages first|last|all]
                       [--signature-policy every|first|page]
-                      [--chord-style standard|dash|words|real-book]
+                      [--chord-style standard|dash|words|real-book|nashville|roman]
                       [--layout lead-sheet|score]
                       [--instrument-names on|off]
                       [--tempo 4=120]
@@ -154,8 +154,12 @@ widen. Bar numbers stay on each system. It is a logged, undoable edit with a con
 rail, it shows in `show`, and MusicXML has no home for it.
 `--chord-style` chooses how the chart prints its chords, in the PDF and the browser alike (one render
 path, so they match byte for byte): `standard` (the default: `Δ7`, `m7`, `ø7`), `dash` (`Δ7`, `-7`,
-`-7♭5`), `words` (`maj7`, `min7`, `min7♭5`, `dim`, `aug`) or `real-book` (`MA7`, `MI7`, `MI7♭5`). It is
-a rendering choice only: the stored chord text, `show` and MusicXML are unchanged, and MusicXML does not
+`-7♭5`), `words` (`maj7`, `min7`, `min7♭5`, `dim`, `aug`) or `real-book` (`MA7`, `MI7`, `MI7♭5`). Two more draw the
+**root as its degree in the chart's key** (SIB2-310): `nashville` (`1Δ7`, `6m7`, `2m7`, `57`, `♭3`; the quality number is raised as usual) and `roman`
+(`IΔ7`, `vi7`, `ii7`, `V7`, `♭III`; lower case for a minor or diminished chord, which then has no `m`). A degree is the letter
+distance from the key's tonic plus the semitone offset from that major-scale degree, so `E♭` in C is `♭3`, and a minor key is read
+against the same major scale from its own tonic (`C` in A minor is `♭3`). Change the key and the numbers follow; a transposed part keeps
+its degrees. It is a rendering choice only: the stored chord text, `show` and MusicXML are unchanged, and MusicXML does not
 carry the style. `standard` clears it. It is a logged, undoable edit with a select in the score view's rail.
 
 `--layout` says how the systems of a chart with several staves are broken (ADR-0041 section 5): `lead-sheet`
@@ -655,7 +659,7 @@ stdio, using the credential `sbscore auth login` stored (or `SBSCORE_TOKEN`) and
 { "mcpServers": { "sibei": { "command": "sbscore", "args": ["mcp", "--url", "https://sibei.example"] } } }
 ```
 
-Against a local `sbscore serve` it needs no credential at all. stdout is the protocol and nothing else.
+Against a local `sbscore serve` it needs no credential at all. stdout is the protocol and nothing else. Setting up ChatGPT, Claude and other clients, and what each tool does: [docs/mcp.md](mcp.md).
 
 The tools are the same on both: `list_scores`, `read_score` (the text projection, which prints the addresses a
 write accepts), `create_score`, `edit_score` (a batch at an `expectedVersion`), `undo`, `redo` and `export_score`
