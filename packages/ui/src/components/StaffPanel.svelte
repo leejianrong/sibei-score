@@ -15,7 +15,6 @@
    */
   import type { Clef, Score, StaffType } from '@sibei/model';
   import type { Operation } from '../lib/api.js';
-  import InfoTip from './InfoTip.svelte';
   import { clampLane, laneLabel } from '../lib/lanes.js';
   import type { Lane } from '../lib/lanes.js';
   import {
@@ -405,16 +404,6 @@
     <p class="problem" role="alert">{error}</p>
   {/if}
 
-  <div class="note-row">
-    <InfoTip label="About staves and voices">
-      <p>
-        The active staff and voice are where a new note lands; pick them here or click the sheet. Keys 1 to 4 pick a voice of
-        the active staff. Every change is a logged, undoable edit (<code>part|staff|voice add|rm</code>,
-        <code>clef set</code>, <code>instrument set</code>). A clef change at a bar is stored; the engraving draws each
-        staff's opening clef for now.
-      </p>
-    </InfoTip>
-  </div>
 </div>
 
 {#snippet confirmRow(pending: { key: string; message: string; op: Operation })}
@@ -571,9 +560,5 @@
     margin: 0;
     font-size: 12px;
     color: var(--flag);
-  }
-  .note-row {
-    display: flex;
-    justify-content: flex-end;
   }
 </style>

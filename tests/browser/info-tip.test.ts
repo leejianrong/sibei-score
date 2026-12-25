@@ -43,4 +43,23 @@ describe('rail declutter (SIB2-319)', () => {
       await page.close();
     }
   });
+
+  it('keeps explanatory sentences out of every open rail panel (SIB2-320)', async () => {
+    const id = 'panel-notes';
+    stack.cli(['new', '--id', id, '--title', 'Notes', '--key', 'C', '--bars', '4']);
+    const page = await stack.browser.newPage({ viewport: { width: 1440, height: 900 } });
+    try {
+      await page.goto(stack.scoreUrl(id), { waitUntil: 'domcontentloaded' });
+      await page.waitForSelector('.sheet');
+      await page.evaluate(() => document.querySelectorAll('details.rail-panel').forEach((d) => ((d as HTMLDetailsElement).open = true)));
+      const text = await page.locator('.rail-scroll').innerText();
+      expect(text).not.toContain('logged, undoable');
+      expect(text).not.toContain('render choice');
+      expect(await page.locator('.rail-scroll p.control-note').count()).toBe(0);
+      // Each panel that explains itself has exactly one (i), in its header.
+      expect(await page.locator('details.rail-panel[data-panel="Tempo"] > summary .tip-btn').count()).toBe(1);
+    } finally {
+      await page.close();
+    }
+  });
 });
