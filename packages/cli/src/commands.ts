@@ -94,7 +94,7 @@ const USAGE = `sbscore — a jazz lead sheet, from the command line
               [--blank-staves]   fill the rest of the last PDF page with empty staves
               [--written]   write each transposing part at its own written pitch (the print is concert by default)
               [--no-bar-numbers]   leave the bar numbers off the PDF (they head each line by default)
-              [--for bb-trumpet|bb-tenor|eb-alto|eb-bari|f-horn]
+              [--for bb-trumpet|bb-tenor|eb-alto|eb-bari|f-horn] [--view "Alto sax"]   a saved part view (partview set): its instrument and bars to a line
   sbscore rm <id>
   sbscore import <file>...                 OMR a photo/scan into a new chart (a draft to correct)
   sbscore import FILE.musicxml|.xml|.mxl   a MusicXML file into an editable draft (no worker; --musicxml forces it)
@@ -141,6 +141,8 @@ const USAGE = `sbscore — a jazz lead sheet, from the command line
   sbscore bar rm  <id> <bar>               remove an empty bar; later bars renumber
   sbscore part add <id> [--name Piano] [--short-name Pno.] [--instrument 0|none] [--transposition -2] [--staff-type standard|percussion|tab] [--clef bass]
   sbscore part rm  <id> <p2> [--force]     a part holding music is refused unless --force
+  sbscore partview set <id> --name "Alto sax" [--instrument eb-alto] [--bars-per-line 8|none]   save a part: instrument and layout of its own
+  sbscore partview rm  <id> --name "Alto sax"
   sbscore staff add <id> [<p1>] [--type standard|percussion|tab] [--clef treble|bass|alto|tenor|percussion]   (default: the last part)
   sbscore staff rm  <id> <s2> [--force]
   sbscore voice add <id> [<s2>]            the next free voice of a staff, 2 to 4 (omit <s2> when there is one staff)
@@ -352,6 +354,8 @@ async function dispatch(flags: Flags, options: RunOptions, json: boolean): Promi
       return chord(flags, client, io, json);
     case 'text':
       return text(flags, client, io, json);
+    case 'partview':
+      return partview(flags, client, io, json);
     case 'nudge':
       return nudge(flags, client, io, json);
     case 'transpose':
@@ -598,6 +602,9 @@ async function exportScore(
   // paper and face, the server judges the name and 422s an unknown one; the CLI just forwards it.
   const instrument = flags.options.get('for');
   if (instrument !== undefined) query.instrument = instrument;
+  // `--view "Alto sax"` prints a saved part view (SIB2-314): its own instrument and bars to a line. The server judges the name.
+  const view = flags.options.get('view');
+  if (view !== undefined) query.view = view;
   // Page numbers (SIB2-171): bare `--page-numbers` is top-right; `--page-numbers=bottom-center` names a place.
   // `--page-numbers=none` is spelled out too. The server judges every value.
   const numbers = flags.options.get('page-numbers') ?? (flags.switches.has('page-numbers') ? 'top-right' : undefined);
@@ -1346,6 +1353,37 @@ async function text(flags: Flags, client: Client, io: Io, json: boolean): Promis
     return submit(flags, client, io, json, id, [{ type: 'text.rm', target } as Operation]);
   }
   throw new CliError(EXIT.usage, 'usage', 'text takes set or rm');
+}
+
+/**
+ * `sbscore partview set <id> --name "Alto sax" --instrument eb-alto --bars-per-line 8` and `partview rm <id> --name ...`
+ * (SIB2-314): a saved part, the render-time part of `export --for` given a name and a layout of its own. An upsert by
+ * name; leaving a flag out keeps what the view had and `--bars-per-line none` returns that part to the chart's own
+ * setting. The server judges the instrument and the range. Print one with `export <id> --view "Alto sax"`.
+ */
+async function partview(flags: Flags, client: Client, io: Io, json: boolean): Promise<ExitCode> {
+  const sub = flags.positional[1] ?? '';
+  const id = requiredPositional(flags, 2, 'a score id', `partview ${sub}`);
+  const name = required(flags, 'name', `partview ${sub}`);
+  if (sub === 'set') {
+    const payload: { name: string; instrument?: string; barsPerSystem?: number | null } = { name };
+    const instrument = flags.options.get('instrument');
+    if (instrument !== undefined) payload.instrument = instrument;
+    const perLine = flags.options.get('bars-per-line');
+    if (perLine !== undefined) {
+      if (perLine === 'none' || perLine === '') payload.barsPerSystem = null;
+      else {
+        const count = Number(perLine);
+        if (!Number.isInteger(count)) throw new CliError(EXIT.usage, 'usage', `--bars-per-line takes a whole number or none, not ${JSON.stringify(perLine)}`);
+        payload.barsPerSystem = count;
+      }
+    }
+    return submit(flags, client, io, json, id, [{ type: 'partview.set', payload } as Operation]);
+  }
+  if (sub === 'rm') {
+    return submit(flags, client, io, json, id, [{ type: 'partview.rm', payload: { name } } as Operation]);
+  }
+  throw new CliError(EXIT.usage, 'usage', 'partview takes set or rm');
 }
 
 /**

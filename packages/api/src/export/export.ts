@@ -14,7 +14,7 @@ import { scoreToMidi, scoreToMusicXml } from '@sibei/codec';
 import { renderScoreToPdf, renderScoreToSvg } from '@sibei/pdf';
 import type { BlobKey, BlobStore } from '../blob/blob-store.js';
 import type { Owner, ScoreReader, ScoreRecord } from '../store/repository.js';
-import { PART_INSTRUMENTS, partLabel, writtenPart } from '@sibei/music';
+import { PART_INSTRUMENTS, applyPartView, partLabel, writtenPart } from '@sibei/music';
 import type { PartInstrument } from '@sibei/music';
 
 /**
@@ -89,6 +89,11 @@ export interface ExportRequest {
    * a named instrument already applies each part's own transposition.
    */
   written?: boolean;
+  /**
+   * A saved part view by name (SIB2-314): the chart printed for that player, with the view's own instrument and bars to a
+   * line. Replaces `instrument`, so asking for both is a 422 at the route. Absent: no view, as before.
+   */
+  view?: string;
 }
 
 export interface Artefact {
@@ -109,7 +114,8 @@ export interface Artefact {
 export type ExportOutcome =
   | { ok: true; artefact: Artefact }
   | { ok: false; reason: 'no-such-score' }
-  | { ok: false; reason: 'no-such-page'; pages: number };
+  | { ok: false; reason: 'no-such-page'; pages: number }
+  | { ok: false; reason: 'no-such-part-view'; views: string[] };
 
 export interface Exporter {
   export(owner: Owner, id: Id, request: ExportRequest): Promise<ExportOutcome>;
@@ -185,6 +191,9 @@ export function exportBlobKey(
     ...(!isCodecFormat(request.format) && request.blankStaves ? ['blank'] : []),
     // Likewise last and absent when off (SIB2-239).
     ...(!isCodecFormat(request.format) && request.written ? ['written'] : []),
+    // Last and absent without a view, so no key made before part views existed changes (SIB2-314). The name is encoded so
+    // two names cannot collide through the separator; a changed view changes the document digest above.
+    ...(request.view === undefined ? [] : [`view-${encodeURIComponent(request.view)}`]),
   ].join(':');
 }
 
@@ -206,13 +215,19 @@ export function createExporter(
       const record = await reader.get(owner, id);
       if (record === null) return { ok: false, reason: 'no-such-score' };
 
+      // A saved part view (SIB2-314) names the instrument and the layout, so it stands in for `instrument`.
+      const view = request.view === undefined ? undefined : record.score.meta.partViews?.find((candidate) => candidate.name === request.view);
+      if (request.view !== undefined && view === undefined) {
+        return { ok: false, reason: 'no-such-part-view', views: (record.score.meta.partViews ?? []).map((candidate) => candidate.name) };
+      }
+
       const key = exportBlobKey(id, record, request, owner);
       const describe = (bytes: Buffer, cached: boolean, pages?: number): ExportOutcome => ({
         ok: true,
         artefact: {
           key,
           contentType: CONTENT_TYPES[request.format],
-          filename: downloadName(record.score, request.format, request.instrument, request.page),
+          filename: downloadName(record.score, request.format, request.instrument, request.page, view?.name),
           bytes,
           cached,
           version: record.version,
@@ -220,7 +235,8 @@ export function createExporter(
         },
       });
 
-      const part = writtenPart(record.score, request.instrument, { ownParts: !isCodecFormat(request.format) && request.written === true });
+      const ownParts = !isCodecFormat(request.format) && request.written === true;
+      const part = view === undefined ? writtenPart(record.score, request.instrument, { ownParts }) : applyPartView(record.score, view, { ownParts });
       // An SVG is one page, so say how many there are and refuse one that is not there, hit or miss.
       const pages = request.format === 'svg' ? svgPageCount(part, request) : undefined;
       if (pages !== undefined && (request.page ?? 1) > pages) return { ok: false, reason: 'no-such-page', pages };
@@ -293,7 +309,7 @@ function exhaustive(format: never): never {
  * `Content-Disposition` header: a title holding a quote or a newline would otherwise be a way for
  * whoever named the chart to write a header of their own.
  */
-function downloadName(score: Score, format: ExportFormat, instrument: ExportInstrument, page?: number): string {
+function downloadName(score: Score, format: ExportFormat, instrument: ExportInstrument, page?: number, viewName?: string): string {
   const stem = score.meta.title
     .replace(/[^A-Za-z0-9 _-]+/g, ' ')
     .trim()
@@ -301,7 +317,8 @@ function downloadName(score: Score, format: ExportFormat, instrument: ExportInst
     .slice(0, 60);
   // A part names its instrument, because a folder full of `Body and Soul.pdf` is useless the moment
   // you export more than one. The concert score keeps the bare title.
-  const part = instrument === 'concert' ? '' : ` - ${partLabel(instrument)}`;
+  const named = viewName?.replace(/[^A-Za-z0-9 _-]+/g, ' ').trim().replace(/\s+/g, ' ').slice(0, 40);
+  const part = named !== undefined && named !== '' ? ` - ${named}` : instrument === 'concert' ? '' : ` - ${partLabel(instrument)}`;
   // An SVG is one page of several, so its name says which (`Body and Soul - page 2.svg`).
   const which = format === 'svg' ? ` - page ${String(page ?? 1)}` : '';
   return `${stem === '' ? 'score' : stem}${part}${which}.${format === 'midi' ? 'mid' : format}`;

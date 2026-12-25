@@ -242,6 +242,8 @@ export interface ExportQuery {
   /** `yes` fills the last page with empty staves (SIB2-181). */
   blankstaves?: string;
   written?: string;
+  /** A saved part view by name (SIB2-314): its own instrument and bars to a line. */
+  view?: string;
 }
 
 /** Bytes off the wire, plus what the server called them. */

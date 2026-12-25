@@ -14,6 +14,8 @@ import {
   HAIRPIN_SHAPES,
   NAV_SIGNS,
   MAX_BARS_PER_SYSTEM,
+  MAX_PART_VIEWS,
+  MAX_PART_VIEW_NAME,
   MIN_BARS_PER_SYSTEM,
   SCORE_LAYOUT_KINDS,
   SIGNATURE_POLICIES,
@@ -67,6 +69,7 @@ import {
   formatPitch,
 } from '@sibei/model';
 import type {
+  PartView,
   Position,
   Resolved,
   StackedNote,
@@ -102,7 +105,7 @@ import type {
   TimeSignature,
   Tuplet,
 } from '@sibei/model';
-import { parseChord, transposeChordText } from '@sibei/music';
+import { PART_INSTRUMENTS, parseChord, transposeChordText } from '@sibei/music';
 import { removeLyric, setLyric, setLyrics } from './lyric-ops.js';
 import { OperationError } from './errors.js';
 import { addPart, addStaff, addVoice, plannedSetup, removePart, removeStaff, removeVoice, setClef, setInstrument, setPage, withSetup } from './structure-ops.js';
@@ -112,6 +115,8 @@ import { isControlOperation } from './operations.js';
 import type {
   ChordSetPayload,
   TextSetPayload,
+  PartViewSetPayload,
+  PartViewRmPayload,
   NudgeSetPayload,
   TupletSetPayload,
   MetaSetPayload,
@@ -234,6 +239,10 @@ function dispatch(score: Score | null, operation: Operation): Applied {
       return setText(score, operation.target, operation.payload);
     case 'text.rm':
       return removeText(score, operation.target);
+    case 'partview.set':
+      return setPartView(score, operation.payload);
+    case 'partview.rm':
+      return removePartView(score, operation.payload);
     case 'nudge.set':
       return setNudge(score, operation.target, operation.payload);
     case 'transpose':
@@ -512,6 +521,70 @@ function nextShowNames(score: Score, payload: MetaSetPayload): true | undefined 
     throw new OperationError({ kind: 'validation', detail: `showInstrumentNames is true or false, not ${JSON.stringify(asked)}` });
   }
   return true;
+}
+
+/** The part views as the op names them: trimmed, bounded, and never two of one name. */
+function viewName(raw: unknown): string {
+  if (typeof raw !== 'string' || raw.trim() === '') {
+    throw new OperationError({ kind: 'validation', detail: 'a part view needs a name, as in "Alto sax"' });
+  }
+  const name = raw.trim().replace(/\s+/g, ' ');
+  // eslint-disable-next-line no-control-regex
+  if (name.length > MAX_PART_VIEW_NAME || /[\u0000-\u001f]/.test(name)) {
+    throw new OperationError({ kind: 'validation', detail: `a part view's name is at most ${MAX_PART_VIEW_NAME} characters with no control characters` });
+  }
+  return name;
+}
+
+/** `partview.set` (SIB2-314): an upsert by name; the instrument and the bars to a line keep what they had unless named. */
+function setPartView(score: Score, payload: PartViewSetPayload): Applied {
+  const name = viewName(payload.name);
+  const views = score.meta.partViews ?? [];
+  const existing = views.find((view) => view.name === name);
+  const instrument = payload.instrument ?? existing?.instrument ?? 'concert';
+  if (!(PART_INSTRUMENTS as readonly string[]).includes(instrument)) {
+    throw new OperationError({ kind: 'validation', detail: `instrument must be ${PART_INSTRUMENTS.join(', ')}, not ${JSON.stringify(instrument)}` });
+  }
+  let barsPerSystem = existing?.barsPerSystem;
+  if (payload.barsPerSystem === null) barsPerSystem = undefined;
+  else if (payload.barsPerSystem !== undefined) {
+    const asked = payload.barsPerSystem;
+    if (!Number.isInteger(asked) || asked < MIN_BARS_PER_SYSTEM || asked > MAX_BARS_PER_SYSTEM) {
+      throw new OperationError({
+        kind: 'validation',
+        detail: `barsPerSystem must be a whole number from ${MIN_BARS_PER_SYSTEM} to ${MAX_BARS_PER_SYSTEM}, not ${JSON.stringify(asked)}`,
+      });
+    }
+    barsPerSystem = asked;
+  }
+  if (existing === undefined && views.length >= MAX_PART_VIEWS) {
+    throw new OperationError({ kind: 'validation', detail: `a chart has at most ${MAX_PART_VIEWS} part views; remove one with partview rm first` });
+  }
+  const next: PartView = { name, instrument, ...(barsPerSystem === undefined ? {} : { barsPerSystem }) };
+  const partViews = existing === undefined ? [...views, next] : views.map((view) => (view.name === name ? next : view));
+  return {
+    score: { ...score, meta: { ...score.meta, partViews } },
+    operation: { type: 'partview.set', payload: { name, instrument, ...(payload.barsPerSystem === undefined ? {} : { barsPerSystem: payload.barsPerSystem }) } },
+    changed: [],
+  };
+}
+
+function removePartView(score: Score, payload: PartViewRmPayload): Applied {
+  const name = viewName(payload.name);
+  const views = score.meta.partViews ?? [];
+  if (!views.some((view) => view.name === name)) {
+    throw new OperationError({
+      kind: 'validation',
+      detail: `there is no part view named ${JSON.stringify(name)}${views.length === 0 ? '' : `; the chart has ${views.map((v) => JSON.stringify(v.name)).join(', ')}`}`,
+    });
+  }
+  const { partViews: _gone, ...rest } = score.meta;
+  const remaining = views.filter((view) => view.name !== name);
+  return {
+    score: { ...score, meta: remaining.length === 0 ? rest : { ...rest, partViews: remaining } },
+    operation: { type: 'partview.rm', payload: { name } },
+    changed: [],
+  };
 }
 
 /** Whether guitar chord diagrams print (SIB2-311): untouched unless named; false or null is stored as absent. */

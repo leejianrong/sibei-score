@@ -124,6 +124,7 @@ const OPS: Command[] = [
   panel('Choose the music face', 'Face', [], 'font bravura petaluma handwritten'),
   panel('Choose the paper size', 'Paper', [], 'a4 letter'),
   panel('Preview a transposing instrument part', 'Part', [], 'concert written Bb Eb'),
+  panel('Save a part view', 'Part', ['partview.set', 'partview.rm'], 'saved part view name bars per line layout export instrument'),
   panel('Transposing parts', 'Transposing parts', [], 'concert pitch written'),
   panel('Mute, solo or change the sound of a part', 'Mixer', [], 'playback volume sound instrument listen balance'),
   panel('Export as PDF or MusicXML', 'Export', [], 'print download save musicxml midi'),

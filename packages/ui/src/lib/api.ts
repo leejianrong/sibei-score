@@ -581,6 +581,9 @@ export type Operation =
   | { type: 'chord.rm'; target: string }
   | { type: 'text.set'; target: string; payload: { text: string; until?: string | null } }
   | { type: 'text.rm'; target: string }
+  // Save and remove a part view (SIB2-314): an instrument and a bars-to-a-line of its own, by name.
+  | { type: 'partview.set'; payload: { name: string; instrument?: string; barsPerSystem?: number | null } }
+  | { type: 'partview.rm'; payload: { name: string } }
   // Move a chord or text direction by hand, in staff spaces (SIB2-313); 0, 0 puts it back.
   | { type: 'nudge.set'; target: string; payload: { object?: 'chord' | 'text'; dx: number; dy: number } }
   | { type: 'transpose'; payload: TransposePayload }
@@ -732,6 +735,8 @@ export interface ExportChoice {
   paper: Paper;
   font: MusicFontName;
   instrument: ExportInstrument;
+  /** A saved part view by name (SIB2-314): it carries its own instrument, so the instrument is left off the query. */
+  view?: string;
   /** Page numbers on the PDF (SIB2-171); absent or null is none, and then nothing goes on the query. */
   pageNumbers?: PageNumberSettings | null;
   /** Bar numbers on the PDF (SIB2-191); absent or true puts nothing on the query (the default is yes). */
@@ -772,6 +777,11 @@ function instrumentQuery(instrument: ExportInstrument): string {
   return instrument === 'concert' ? '' : `&instrument=${instrument}`;
 }
 
+/** A saved part view replaces the instrument on the query (SIB2-314). */
+function partQuery(choice: ExportChoice): string {
+  return choice.view === undefined ? instrumentQuery(choice.instrument) : `&view=${encodeURIComponent(choice.view)}`;
+}
+
 /**
  * The export route for a chart, with the reader's current choices in it.
  *
@@ -783,14 +793,14 @@ function instrumentQuery(instrument: ExportInstrument): string {
  */
 export function exportUrl(id: Id, choice: ExportChoice): string {
   const base = new URLSearchParams({ format: choice.format, paper: choice.paper, font: choice.font });
-  return `${V1}/scores/${encodeURIComponent(id)}/export?${base.toString()}${instrumentQuery(choice.instrument)}${pageNumberQuery(choice.pageNumbers)}${blankStavesQuery(choice.blankStaves)}${writtenQuery(choice.written)}${barNumbersQuery(choice.barNumbers)}${pageQuery(choice)}`;
+  return `${V1}/scores/${encodeURIComponent(id)}/export?${base.toString()}${partQuery(choice)}${pageNumberQuery(choice.pageNumbers)}${blankStavesQuery(choice.blankStaves)}${writtenQuery(choice.written)}${barNumbersQuery(choice.barNumbers)}${pageQuery(choice)}`;
 }
 
 /** The route without an id, which is what the rail prints. A concrete id wraps the column. */
 export function exportRoute(choice: ExportChoice): { path: string; query: string } {
   return {
     path: `GET ${V1}/scores/:id/export`,
-    query: `?format=${choice.format}&paper=${choice.paper}&font=${choice.font}${instrumentQuery(choice.instrument)}${pageNumberQuery(choice.pageNumbers)}${blankStavesQuery(choice.blankStaves)}${writtenQuery(choice.written)}${barNumbersQuery(choice.barNumbers)}${pageQuery(choice)}`,
+    query: `?format=${choice.format}&paper=${choice.paper}&font=${choice.font}${partQuery(choice)}${pageNumberQuery(choice.pageNumbers)}${blankStavesQuery(choice.blankStaves)}${writtenQuery(choice.written)}${barNumbersQuery(choice.barNumbers)}${pageQuery(choice)}`,
   };
 }
 
