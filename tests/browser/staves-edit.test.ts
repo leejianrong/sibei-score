@@ -83,6 +83,8 @@ describe('adding and removing staves and voices in the browser (slice 5b)', () =
     newChart(id);
     const page = await openScore(id);
     try {
+      const staffLines = (): Promise<number> => page.locator('.sheet .se-stafflines').count();
+      const before = await staffLines();
       await page.getByRole('combobox', { name: 'Clef for a new staff' }).selectOption('bass');
       await page.getByRole('button', { name: 'New staff', exact: true }).click();
       await expect.poll(() => staves(id).length).toBe(2);
@@ -90,9 +92,10 @@ describe('adding and removing staves and voices in the browser (slice 5b)', () =
       // The new staff is the active one.
       await expect.poll(() => page.getByTestId('active-lane').textContent()).toContain('Staff 2');
 
-      // Click the new staff's empty bar 2, then put a note in it.
+      // Click the new staff's empty bar 2, then put a note in it. The lane label can change before the sheet has been
+      // laid out again, and a click aimed at the new geometry then lands on the old one (it failed twice in CI that way).
       const score = read(id).score;
-      await page.waitForSelector('.sheet');
+      await expect.poll(staffLines).toBeGreaterThan(before);
       await click(page, staffBarTarget(score, 2, 1));
       await page.getByLabel('Name of the new note').waitFor({ timeout: 5_000 });
       await page.getByLabel('Name of the new note').fill('E3');
