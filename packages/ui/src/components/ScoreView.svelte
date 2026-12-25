@@ -56,6 +56,8 @@
   import { barAt, barBoxFor, pageBarBoxes } from '../lib/bar-hit.js';
   import { playbackPlan } from '@sibei/music';
   import { canPlay, startPlayback } from '../lib/playback.js';
+  import { SOUNDS, loadMix, mixFor, saveMix } from '../lib/mixer.js';
+  import type { ChannelMix, Mix } from '../lib/mixer.js';
   import { listenToMidi } from '../lib/midi-input.js';
   import type { Player } from '../lib/playback.js';
   import { FIRST_LANE, clampLane, laneLabel, needsQualifier, notePinnedIn, qualifierOf, staffClef, tupletOf } from '../lib/lanes.js';
@@ -79,6 +81,9 @@
   import ConnectionBanner from './ConnectionBanner.svelte';
   import RailPanel from './RailPanel.svelte';
   import InfoTip from './InfoTip.svelte';
+  import { CLI_BINARY } from '../lib/branding.js';
+  import { barsLabel, quotePrompt } from '../lib/prompt.js';
+  import type { QuotedBars } from '../lib/prompt.js';
   import SegmentedControl from './SegmentedControl.svelte';
   import SheetStack from './SheetStack.svelte';
   import SourcePane from './SourcePane.svelte';
@@ -86,7 +91,7 @@
   import { hashOf } from '../lib/routing.js';
   import NoteInputPanel from './NoteInputPanel.svelte';
   import SelectionPanel from './SelectionPanel.svelte';
-  import { countNotes, edgeItem, itemsBetween, itemsInBars, itemsInStaff, liveItems, neighbourItem, selectionOps, selectionSpan } from '../lib/selection.js';
+  import { countNotes, edgeItem, itemsBetween, itemsInBars, itemsInStaff, liveItems, neighbourItem, selectionBars, selectionOps, selectionSpan } from '../lib/selection.js';
   import { clipboard, clipSummary, clipText, parseClipText, pasteOp } from '../lib/clipboard.js';
   import { copyRange } from '@sibei/model';
   import type { Clip } from '@sibei/model';
@@ -447,6 +452,27 @@
   function stopPlayback(): void {
     player?.stop();
   }
+
+  // The mixer (SIB2-312): a way of listening kept in this browser per chart, never an op. `mixer` is what was chosen;
+  // `shownMix` is that over the channels the chart really has, so a new part appears with its defaults.
+  const playChannels = $derived(score === null ? [] : playbackPlan(score).channels);
+  let mixer = $state<Mix>({});
+  let mixerFor: string | null = null;
+  $effect(() => {
+    const id = score?.id ?? null;
+    if (id !== mixerFor) {
+      mixerFor = id;
+      mixer = id === null ? {} : loadMix(id);
+    }
+  });
+  const shownMix = $derived(mixFor(playChannels, mixer));
+  function setChannel(id: string, patch: Partial<ChannelMix>): void {
+    const current = shownMix[id];
+    if (current === undefined || score === null) return;
+    mixer = { ...shownMix, [id]: { ...current, ...patch } };
+    saveMix(score.id, mixer);
+    player?.setMix(mixer);
+  }
   function togglePlay(): void {
     if (playing) return stopPlayback();
     if (score === null || !canPlay()) return;
@@ -459,7 +485,7 @@
         playingBar = null;
         player = null;
       },
-    });
+    }, shownMix);
   }
   $effect(() => () => player?.stop());
   const playOverlay = $derived.by(() => {
@@ -529,6 +555,33 @@
   function announce(text: string): void {
     liveMessage = '';
     void tick().then(() => (liveMessage = text));
+  }
+
+  // "Copy for Claude" (SIB2-301): the bars of whatever is selected, quoted as a prompt for an agent.
+  let copiedBars = $state(false);
+  const quoteBars = $derived.by((): QuotedBars | null => {
+    if (score === null) return null;
+    if (pickedIds.length > 0) return selectionBars(score, pickedIds);
+    if (barSel !== null) return { first: barSel.barNumber, last: barSel.barNumber };
+    if (chordSelection !== null) {
+      const found = /bar(\d+)/.exec(chordSelection.addr);
+      return found === null ? null : { first: Number(found[1]), last: Number(found[1]) };
+    }
+    return null;
+  });
+  async function copyForClaude(): Promise<void> {
+    if (score === null || quoteBars === null) return;
+    const text = quotePrompt(score, version, quoteBars);
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      // No clipboard permission (an insecure origin, or a denied prompt): say so instead of pretending.
+      announce('Could not copy: the browser refused clipboard access');
+      return;
+    }
+    copiedBars = true;
+    announce(`Copied bars ${barsLabel(quoteBars)} for Claude`);
+    setTimeout(() => (copiedBars = false), 1600);
   }
   // The text projection `sbscore show` prints (ADR-0009): the sheet's text alternative, kept off-screen beside it.
   const projection = $derived(score === null ? '' : projectScore(score));
@@ -611,6 +664,17 @@
       }
     }
     return false;
+  }
+
+  /** Where a chord was moved by hand, from the stored score by id (SIB2-313). */
+  function chordNudged(chordId: Id): { dx: number; dy: number } | null {
+    if (score === null) return null;
+    for (const bar of barViews(score)) {
+      for (const chord of bar.chords) {
+        if (chord.id === chordId) return chord.nudge ?? null;
+      }
+    }
+    return null;
   }
 
   const rangeOverlay = $derived.by(() => {
@@ -713,6 +777,7 @@
       barNumber: chordSel.barNumber,
       beat: chordSel.beat,
       spellingPinned: chordSel.chordId === null ? false : chordPinned(chordSel.chordId),
+      nudge: chordSel.chordId === null ? null : chordNudged(chordSel.chordId),
     };
   });
 
@@ -1383,6 +1448,11 @@
     await runOps([{ type: 'transpose', payload: { to: target.key } }]);
   }
 
+  async function handleChordNudge(dx: number, dy: number): Promise<void> {
+    if (score === null || chordSel === null) return;
+    await runOps([{ type: 'nudge.set', target: chordSel.addr, payload: { object: 'chord', dx, dy } }], true);
+  }
+
   async function handleChordRemove(): Promise<void> {
     if (score === null || chordSel === null || chordSel.mode !== 'edit') return;
     await runOps([{ type: 'chord.rm', target: chordSel.addr }]);
@@ -1817,6 +1887,16 @@
 
       <div class="group rail-selected" bind:this={selectedPane} data-testid="selected-pane">
         <h3>Selected</h3>
+        {#if quoteBars !== null}
+          <div class="quote">
+            <button type="button" class="quote-btn" onclick={() => void copyForClaude()}>
+              {copiedBars ? 'Copied' : 'Copy for Claude'}
+            </button>
+            <InfoTip label="What this copies">
+              <p>Puts the selected bars on the clipboard as a prompt: their text view with the real addresses, the chart's version, and a line to finish. <code>{CLI_BINARY} show {score.id} --bars {barsLabel(quoteBars)}</code> prints the same view.</p>
+            </InfoTip>
+          </div>
+        {/if}
         {#if chordSelection !== null}
           {#key `${chordSelection.mode}:${chordSelection.addr}`}
             <ChordInspector
@@ -1826,6 +1906,7 @@
               error={saveError}
               onsave={handleChordSave}
               onremove={handleChordRemove}
+              onnudge={handleChordNudge}
               ondeselect={deselect}
               onreload={handleReload}
             />
@@ -1992,6 +2073,8 @@
         </div>
       {/if}
 
+      <h2 class="rail-group">Chart</h2>
+
       <RailPanel title="Transpose">
         {#snippet info()}
           <p>Changes the chart's concert key — the melody and chords move together. A logged, undoable edit, not a view: the version bumps.</p>
@@ -2054,6 +2137,84 @@
         </button>
       </RailPanel>
 
+      <RailPanel title="Tempo">
+        {#snippet info()}
+          <p>A metronome mark above the first bar; notation only, nothing plays. A logged, undoable edit (<code>meta set --tempo</code>).</p>
+        {/snippet}
+        <div class="transpose-row">
+          <select class="key-select" aria-label="Tempo beat unit" bind:value={tempoUnit}>
+            <option value="4">quarter =</option>
+            <option value="4.">dotted quarter =</option>
+            <option value="2">half =</option>
+            <option value="8">eighth =</option>
+            <option value="1">whole =</option>
+          </select>
+          <input
+            class="key-select"
+            type="number"
+            min="20"
+            max="400"
+            aria-label="Beats per minute"
+            bind:value={tempoBpm}
+          />
+        </div>
+        <div class="transpose-row">
+          <button type="button" class="transpose-btn" disabled={saving || tempoBpm === ''} onclick={handleTempoSave}>
+            {saving ? 'Working…' : 'Set tempo'}
+          </button>
+          <button type="button" class="transpose-btn" disabled={saving || score.meta.tempo === undefined} onclick={handleTempoRemove}>
+            Remove
+          </button>
+        </div>
+      </RailPanel>
+
+      <RailPanel title="Clef and key">
+        {#snippet info()}
+          <p>Later systems without them get the room back. A logged, undoable edit (<code>meta set --signature-policy</code>).</p>
+        {/snippet}
+        <select
+          class="part-select"
+          aria-label="Where clef and key signature are drawn"
+          value={score.meta.signaturePolicy ?? 'every'}
+          disabled={saving}
+          onchange={(event) => void handleSignaturePolicy((event.currentTarget as HTMLSelectElement).value as 'every' | 'first' | 'page')}
+        >
+          <option value="every">Every system</option>
+          <option value="first">First system only</option>
+          <option value="page">First system of each page</option>
+        </select>
+      </RailPanel>
+
+      <RailPanel title="Chord symbols">
+        {#snippet info()}
+          <p>How this chart prints its chords; the chord text is unchanged. A logged, undoable edit (<code>meta set --chord-style</code>).</p>
+        {/snippet}
+        <select
+          class="key-select"
+          aria-label="Print chords as"
+          disabled={saving}
+          value={score?.meta.chordStyle ?? 'standard'}
+          onchange={handleChordStyle}
+        >
+          <option value="standard">Δ · m7 · ø (standard)</option>
+          <option value="dash">Δ · -7 · -7♭5</option>
+          <option value="words">maj7 · min7 · m7♭5</option>
+          <option value="real-book">MA7 · MI7 · MI7♭5</option>
+          <option value="nashville">1 · 2m7 · ♭3 (Nashville numbers)</option>
+          <option value="roman">I · ii7 · ♭III (Roman numerals)</option>
+        </select>
+        <label class="control-note"
+          ><input
+            type="checkbox"
+            aria-label="Print guitar chord diagrams"
+            checked={score?.meta.chordDiagrams === true}
+            disabled={saving}
+            onchange={(event) => void handleChordDiagrams((event.currentTarget as HTMLInputElement).checked)}
+          /> Guitar chord diagrams</label>
+      </RailPanel>
+
+      <h2 class="rail-group">Page</h2>
+
       <RailPanel title="Bars per line">
         {#snippet info()}
           <p>Where one line should end instead, click a bar and set its line break. A logged, undoable edit (<code>meta set --bars-per-system</code>, <code>break set</code>).</p>
@@ -2102,23 +2263,6 @@
         <PageSetupPanel {score} {saving} onops={runOps} />
       </RailPanel>
 
-      <RailPanel title="Clef and key">
-        {#snippet info()}
-          <p>Later systems without them get the room back. A logged, undoable edit (<code>meta set --signature-policy</code>).</p>
-        {/snippet}
-        <select
-          class="part-select"
-          aria-label="Where clef and key signature are drawn"
-          value={score.meta.signaturePolicy ?? 'every'}
-          disabled={saving}
-          onchange={(event) => void handleSignaturePolicy((event.currentTarget as HTMLSelectElement).value as 'every' | 'first' | 'page')}
-        >
-          <option value="every">Every system</option>
-          <option value="first">First system only</option>
-          <option value="page">First system of each page</option>
-        </select>
-      </RailPanel>
-
       <RailPanel title="Footer">
         {#snippet info()}
           <p>A copyright or credit line in the bottom margin, wrapped to fit. A logged, undoable edit (<code>meta set --footer</code>).</p>
@@ -2141,63 +2285,6 @@
             {saving ? 'Working…' : 'Set footer'}
           </button>
         </div>
-      </RailPanel>
-
-      <RailPanel title="Tempo">
-        {#snippet info()}
-          <p>A metronome mark above the first bar; notation only, nothing plays. A logged, undoable edit (<code>meta set --tempo</code>).</p>
-        {/snippet}
-        <div class="transpose-row">
-          <select class="key-select" aria-label="Tempo beat unit" bind:value={tempoUnit}>
-            <option value="4">quarter =</option>
-            <option value="4.">dotted quarter =</option>
-            <option value="2">half =</option>
-            <option value="8">eighth =</option>
-            <option value="1">whole =</option>
-          </select>
-          <input
-            class="key-select"
-            type="number"
-            min="20"
-            max="400"
-            aria-label="Beats per minute"
-            bind:value={tempoBpm}
-          />
-        </div>
-        <div class="transpose-row">
-          <button type="button" class="transpose-btn" disabled={saving || tempoBpm === ''} onclick={handleTempoSave}>
-            {saving ? 'Working…' : 'Set tempo'}
-          </button>
-          <button type="button" class="transpose-btn" disabled={saving || score.meta.tempo === undefined} onclick={handleTempoRemove}>
-            Remove
-          </button>
-        </div>
-      </RailPanel>
-
-      <RailPanel title="Chord symbols">
-        {#snippet info()}
-          <p>How this chart prints its chords; the chord text is unchanged. A logged, undoable edit (<code>meta set --chord-style</code>). Diagrams are a suggested shape per chord, simplified where it has tensions, and left off a chord with no shape (<code>meta set --chord-diagrams</code>).</p>
-        {/snippet}
-        <select
-          class="key-select"
-          aria-label="Print chords as"
-          disabled={saving}
-          value={score?.meta.chordStyle ?? 'standard'}
-          onchange={handleChordStyle}
-        >
-          <option value="standard">Δ · m7 · ø (standard)</option>
-          <option value="dash">Δ · -7 · -7♭5</option>
-          <option value="words">maj7 · min7 · m7♭5</option>
-          <option value="real-book">MA7 · MI7 · MI7♭5</option>
-        </select>
-        <label class="control-note"
-          ><input
-            type="checkbox"
-            aria-label="Print guitar chord diagrams"
-            checked={score?.meta.chordDiagrams === true}
-            disabled={saving}
-            onchange={(event) => void handleChordDiagrams((event.currentTarget as HTMLInputElement).checked)}
-          /> Guitar chord diagrams</label>
       </RailPanel>
 
       <RailPanel title="Face">
@@ -2255,6 +2342,13 @@
         {/if}
       </RailPanel>
 
+      <RailPanel title="Bar numbers">
+        {#snippet info()}
+          <p>Drawn by default. A render choice, not stored in the chart (<code>export --no-bar-numbers</code>).</p>
+        {/snippet}
+        <label class="control-note"><input type="checkbox" bind:checked={barNumbers} /> Number the bar at the head of each line</label>
+      </RailPanel>
+
       <RailPanel title="Blank staves">
         {#snippet info()}
           <p>For writing in by hand. Off by default; a render choice, not stored in the chart (<code>export --blank-staves</code>).</p>
@@ -2262,12 +2356,7 @@
         <label class="control-note"><input type="checkbox" bind:checked={blankStaves} /> Fill the rest of the last page with empty staves</label>
       </RailPanel>
 
-      <RailPanel title="Bar numbers">
-        {#snippet info()}
-          <p>Drawn by default. A render choice, not stored in the chart (<code>export --no-bar-numbers</code>).</p>
-        {/snippet}
-        <label class="control-note"><input type="checkbox" bind:checked={barNumbers} /> Number the bar at the head of each line</label>
-      </RailPanel>
+      <h2 class="rail-group">Parts and export</h2>
 
       {#if hasTransposingPart}
         <RailPanel title="Transposing parts">
@@ -2301,6 +2390,48 @@
           </p>
         {/if}
       </RailPanel>
+
+      {#if playChannels.length > 0 && canPlay()}
+        <RailPanel title="Mixer">
+          {#snippet info()}
+            <p>Mute, solo, volume and sound for each part and the chords. A way of listening, kept in this browser for this chart; nothing is stored in the chart. The sounds are synthesised stand-ins, not instrument samples, and a new sound is heard from the next Play.</p>
+          {/snippet}
+          <ul class="mixer">
+            {#each playChannels as channel (channel.id)}
+              {@const mine = shownMix[channel.id]}
+              {#if mine !== undefined}
+                <li class="mix-row" data-channel={channel.id}>
+                  <span class="mix-name">{channel.label}</span>
+                  <span class="mix-toggles">
+                    <button type="button" class="mix-btn" aria-pressed={mine.mute} aria-label={`Mute ${channel.label}`} onclick={() => setChannel(channel.id, { mute: !mine.mute })}>M</button>
+                    <button type="button" class="mix-btn" aria-pressed={mine.solo} aria-label={`Solo ${channel.label}`} onclick={() => setChannel(channel.id, { solo: !mine.solo })}>S</button>
+                  </span>
+                  <input
+                    class="mix-volume"
+                    type="range"
+                    min="0"
+                    max="1"
+                    step="0.05"
+                    aria-label={`Volume of ${channel.label}`}
+                    value={mine.volume}
+                    oninput={(event) => setChannel(channel.id, { volume: Number((event.currentTarget as HTMLInputElement).value) })}
+                  />
+                  <select
+                    class="mix-sound"
+                    aria-label={`Sound of ${channel.label}`}
+                    value={mine.sound}
+                    onchange={(event) => setChannel(channel.id, { sound: (event.currentTarget as HTMLSelectElement).value as ChannelMix['sound'] })}
+                  >
+                    {#each SOUNDS as sound (sound.id)}
+                      <option value={sound.id}>{sound.label}</option>
+                    {/each}
+                  </select>
+                </li>
+              {/if}
+            {/each}
+          </ul>
+        </RailPanel>
+      {/if}
 
       <RailPanel title="Export" open plain>
         {#snippet info()}
@@ -2545,6 +2676,7 @@
     padding: 22px 22px 12px;
   }
   .rail > .rail-selected {
+    position: relative;
     border-top: 0;
     flex: none;
     max-height: 60%;
@@ -2552,6 +2684,39 @@
     padding: 12px 22px 16px;
     background: var(--panel-2);
     border-bottom: 1px solid var(--rule);
+  }
+  .rail-group {
+    margin: 14px 0 -4px;
+    font-family: var(--serif);
+    font-size: 17px;
+    font-weight: 400;
+    color: var(--ink);
+  }
+  .quote {
+    position: absolute;
+    top: 9px;
+    right: 22px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .quote-btn {
+    font: inherit;
+    font-size: 11px;
+    padding: 3px 9px;
+    border: 1px solid var(--rule);
+    border-radius: 5px;
+    background: transparent;
+    color: var(--ink-soft);
+    cursor: pointer;
+  }
+  .quote-btn:hover {
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+  .quote-btn:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
   }
   .rail-scroll {
     flex: 1 1 auto;
@@ -2939,6 +3104,59 @@
     font-size: 11px;
     color: var(--ink-faint);
     letter-spacing: 0.05em;
+  }
+  .mixer {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .mix-row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    grid-template-areas: 'name toggles' 'volume volume' 'sound sound';
+    gap: 4px 8px;
+    align-items: center;
+  }
+  .mix-name {
+    grid-area: name;
+    font-size: 13px;
+    color: var(--ink);
+  }
+  .mix-toggles {
+    grid-area: toggles;
+    display: flex;
+    gap: 3px;
+  }
+  .mix-btn {
+    width: 24px;
+    height: 22px;
+    padding: 0;
+    font: inherit;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--ink-soft);
+    background: none;
+    border: 1px solid var(--rule);
+    border-radius: 3px;
+    cursor: pointer;
+  }
+  .mix-btn[aria-pressed='true'] {
+    color: var(--paper);
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+  .mix-volume {
+    grid-area: volume;
+    width: 100%;
+    accent-color: var(--accent);
+  }
+  .mix-sound {
+    grid-area: sound;
+    font: inherit;
+    font-size: 12px;
   }
   .play-btn {
     background: none;

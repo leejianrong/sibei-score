@@ -33,6 +33,7 @@ const KNOWN_FIELDS: Record<OperationType, readonly string[]> = {
   'chord.rm': [],
   'text.set': ['text', 'until', 'id'],
   'text.rm': [],
+  'nudge.set': ['object', 'dx', 'dy'],
   transpose: ['to'],
   'section.set': ['letter', 'name', 'id'],
   'section.rm': [],

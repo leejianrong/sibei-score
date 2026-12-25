@@ -564,6 +564,7 @@ function buildBarItems(
       text: chord.text,
       anchorItemId: anchorFor(bar, chord.onset),
       flagged: chord.review.flagged,
+      ...(chord.nudge === undefined ? {} : { nudge: chord.nudge }),
     });
   }
 
@@ -577,6 +578,7 @@ function buildBarItems(
       text: annotation.text,
       anchorItemId: anchorFor(bar, annotation.onset),
       flagged: annotation.review.flagged,
+      ...(annotation.nudge === undefined ? {} : { nudge: annotation.nudge }),
       ...(end !== undefined && end.number >= bar.number ? { line: { endsHere: end.number === bar.number } } : {}),
     });
   }

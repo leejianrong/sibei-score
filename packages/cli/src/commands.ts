@@ -114,7 +114,7 @@ const USAGE = `sbscore — a jazz lead sheet, from the command line
               [--signature-policy every|first|page] [--bars-per-system N]   bars to a line (1-8, default 4)
               [--footer TEXT] [--footer-pages first|last|all]   page footer: copyright / credit (\\n = new line)
               [--tempo 4=120]   metronome mark above the first bar (4., 2, 8 units; empty removes it)
-              [--chord-style standard|dash|words|real-book]   how chords print: Δ/m7, -7, maj/min, MA7/MI7
+              [--chord-style standard|dash|words|real-book|nashville|roman]   how chords print: Δ/m7, -7, maj/min, MA7/MI7, 1/2m7, I/ii7
               [--layout lead-sheet|score]   how systems break: the four-bar grid, or by width (a score of several staves)
               [--instrument-names on|off]   print each part's name at the left of its staves (short names after the first system)
               [--chord-diagrams on|off]   a guitar chord diagram over each chord symbol that has one
@@ -135,6 +135,7 @@ const USAGE = `sbscore — a jazz lead sheet, from the command line
   sbscore chord fill <id> 5-8 --pattern "Cm7 | Fm7 | Dm7b5 G7"   a pattern of bars cycled over a range
   sbscore text set <id> <address> --text '(unis.)' [--until bar8]   a text direction above the staff; --until adds a dashed line to bar 8's end
   sbscore text rm  <id> <address|annotation-id>
+  sbscore nudge <id> <address|id> --dx 1.5 --dy -1 [--object text]   move a chord (or with --object text a text direction) by hand, in staff spaces; 0 0 puts it back
   sbscore transpose <id> --to Eb           change the concert key (ADR-0016)
   sbscore bar add <id> [--after <bar>] [--count N]   add empty bars (default: at the end); later bars renumber
   sbscore bar rm  <id> <bar>               remove an empty bar; later bars renumber
@@ -351,6 +352,8 @@ async function dispatch(flags: Flags, options: RunOptions, json: boolean): Promi
       return chord(flags, client, io, json);
     case 'text':
       return text(flags, client, io, json);
+    case 'nudge':
+      return nudge(flags, client, io, json);
     case 'transpose':
       return transpose(flags, client, io, json);
     case 'bar':
@@ -1343,6 +1346,33 @@ async function text(flags: Flags, client: Client, io: Io, json: boolean): Promis
     return submit(flags, client, io, json, id, [{ type: 'text.rm', target } as Operation]);
   }
   throw new CliError(EXIT.usage, 'usage', 'text takes set or rm');
+}
+
+/**
+ * `sbscore nudge <id> bar3.beat1 --dx 1.5 --dy -1` (SIB2-313): move a chord symbol by hand from where layout put it, in
+ * staff spaces (right and down positive). `--object text` means the text direction at that beat; an id (`chord-7`,
+ * `annotation-3`) names its own. The offset is absolute, so `--dx 0 --dy 0` puts it back, and either flag alone keeps
+ * the other at 0.
+ */
+async function nudge(flags: Flags, client: Client, io: Io, json: boolean): Promise<ExitCode> {
+  const id = requiredPositional(flags, 1, 'a score id', 'nudge');
+  const target = requiredPositional(flags, 2, 'a chord address or id', 'nudge');
+  const amount = (name: string): number => {
+    const raw = flags.options.get(name);
+    if (raw === undefined) return 0;
+    const value = Number(raw);
+    if (raw.trim() === '' || !Number.isFinite(value)) {
+      throw new CliError(EXIT.usage, 'usage', `--${name} takes a number of staff spaces such as 1.5 or -2, not ${JSON.stringify(raw)}`);
+    }
+    return value;
+  };
+  const payload: { dx: number; dy: number; object?: 'chord' | 'text' } = { dx: amount('dx'), dy: amount('dy') };
+  const object = flags.options.get('object');
+  if (object !== undefined) {
+    if (object !== 'chord' && object !== 'text') throw new CliError(EXIT.usage, 'usage', '--object is chord or text');
+    payload.object = object;
+  }
+  return submit(flags, client, io, json, id, [{ type: 'nudge.set', target, payload } as Operation]);
 }
 
 /**

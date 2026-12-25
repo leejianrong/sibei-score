@@ -581,6 +581,8 @@ export type Operation =
   | { type: 'chord.rm'; target: string }
   | { type: 'text.set'; target: string; payload: { text: string; until?: string | null } }
   | { type: 'text.rm'; target: string }
+  // Move a chord or text direction by hand, in staff spaces (SIB2-313); 0, 0 puts it back.
+  | { type: 'nudge.set'; target: string; payload: { object?: 'chord' | 'text'; dx: number; dy: number } }
   | { type: 'transpose'; payload: TransposePayload }
   | { type: 'section.set'; target: string; payload: SectionSetPayload }
   | { type: 'section.rm'; target: string }

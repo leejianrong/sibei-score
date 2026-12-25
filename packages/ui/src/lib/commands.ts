@@ -64,6 +64,7 @@ export const RAIL_PANELS: readonly string[] = [
   'Bar numbers',
   'Transposing parts',
   'Part',
+  'Mixer',
   'Export',
 ];
 
@@ -102,6 +103,7 @@ const OPS: Command[] = [
   selection('Add or remove a bar', ['bar.add', 'bar.rm'], BAR, 'measure insert delete'),
   selection('Add text above a bar', ['text.set', 'text.rm'], BAR, 'annotation direction words expression'),
   // Chord symbols
+  selection('Nudge a chord symbol', ['nudge.set'], CHORD, 'move offset position shift adjust collision overlap'),
   selection('Edit a chord symbol', ['chord.set', 'chord.rm'], CHORD, 'harmony changes Cmaj7 Dm7 change fix'),
   // The rail
   panel('Transpose the chart', 'Transpose', ['transpose'], 'key up down semitone'),
@@ -123,6 +125,7 @@ const OPS: Command[] = [
   panel('Choose the paper size', 'Paper', [], 'a4 letter'),
   panel('Preview a transposing instrument part', 'Part', [], 'concert written Bb Eb'),
   panel('Transposing parts', 'Transposing parts', [], 'concert pitch written'),
+  panel('Mute, solo or change the sound of a part', 'Mixer', [], 'playback volume sound instrument listen balance'),
   panel('Export as PDF or MusicXML', 'Export', [], 'print download save musicxml midi'),
 ];
 
