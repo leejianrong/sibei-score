@@ -159,6 +159,22 @@ export interface RestAddPayload {
  * rejected (ADR-0012). The parsed structure is not stored — the text is the truth, and any reader
  * that needs the structure re-parses it, the same way the engraver and transposition will.
  */
+/**
+ * Save a part view (SIB2-314), or change one with the same name: an instrument and a bars-to-a-line of its own, for
+ * printing the one chart as a part. Upsert by name. Nothing is copied, so editing the chart edits every part.
+ */
+export interface PartViewSetPayload {
+  name: string;
+  /** One of the export instruments (`concert`, `bb-trumpet`, ...). Defaults to `concert` for a new view; kept when editing. */
+  instrument?: string;
+  /** Bars to a line, 1 to 8, for this part only. Null returns it to the chart's own setting; absent keeps what it had. */
+  barsPerSystem?: number | null;
+}
+
+export interface PartViewRmPayload {
+  name: string;
+}
+
 export interface ChordSetPayload {
   /** The chord symbol as typed. `Cmaj7`, `F#m7b5`, `N.C.`, or something the grammar cannot read. */
   text: string;
@@ -581,6 +597,8 @@ export type Operation =
   | { type: 'barline.set'; target: string; payload: BarlineSetPayload }
   | { type: 'ending.set'; target: string; payload: EndingSetPayload }
   | { type: 'ending.rm'; target: string; payload?: EndingRmPayload }
+  | { type: 'partview.set'; payload: PartViewSetPayload }
+  | { type: 'partview.rm'; payload: PartViewRmPayload }
   | { type: 'tuplet.set'; target: string; payload: TupletSetPayload }
   | { type: 'tuplet.rm'; target: string; payload?: TupletRmPayload }
   | { type: 'break.set'; target: string; payload?: BreakSetPayload }
@@ -638,6 +656,8 @@ export const OPERATION_TYPES: readonly OperationType[] = [
   'barline.set',
   'ending.set',
   'ending.rm',
+  'partview.set',
+  'partview.rm',
   'tuplet.set',
   'tuplet.rm',
   'break.set',

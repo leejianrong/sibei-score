@@ -459,6 +459,22 @@ export const LINE_BREAKS: readonly LineBreak[] = ['after', 'join'];
 export const MIN_BARS_PER_SYSTEM = 1;
 export const MAX_BARS_PER_SYSTEM = 8;
 
+/**
+ * A saved part view (SIB2-314): a named way of printing the same chart for one player, with its own instrument and its
+ * own bars to a line. It is the render-time part (ADR-0016) given a name and a layout, kept in `meta.partViews`; the
+ * chart's notes are never copied, so editing the chart edits every part. `instrument` is one of `PART_INSTRUMENTS`
+ * (`concert` for a part that only differs in layout), held as a string here because `model` cannot import `music`.
+ */
+export interface PartView {
+  name: string;
+  instrument: string;
+  /** Bars to a line for this part, 1 to 8; absent keeps the chart's own setting. */
+  barsPerSystem?: number;
+}
+
+export const MAX_PART_VIEWS = 12;
+export const MAX_PART_VIEW_NAME = 40;
+
 // ---------------------------------------------------------------------------
 // Structure and the score itself
 // ---------------------------------------------------------------------------
@@ -530,6 +546,8 @@ export interface ScoreMeta {
    * chart made before it renders byte-identically (ADR-0028, no migration).
    */
   showInstrumentNames?: boolean;
+  /** Saved part views (SIB2-314). Optional-and-absent, so no migration (ADR-0028). */
+  partViews?: PartView[];
   /**
    * Page setup (SIB2-287): margins, staff size and the gap between systems, in millimetres. Every field is optional and an
    * absent field keeps the layout's own default, so a chart with no `page` renders exactly as it always has (ADR-0028,

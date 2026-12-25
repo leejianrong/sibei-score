@@ -24,7 +24,7 @@
   import type { PageNumberFormat, PageNumberPosition, PageNumberSettings, Paper } from '@sibei/layout';
   import { displayTitle, formatKeySignature, formatPitch, pitchToMidi, projectScore, NEEDS_REVIEW, NO_SECTIONS_ADVISORY, reviewSummary } from '@sibei/model';
   import type { AccidentalDisplay, Id, KeySignature, Score, TieRole } from '@sibei/model';
-  import { writtenPart } from '@sibei/music';
+  import { applyPartView, writtenPart } from '@sibei/music';
   import {
     ApiError,
     exportRoute,
@@ -182,7 +182,13 @@
   // one is shown (a click on the written B♭ Tenor pitch would otherwise submit it as concert).
   let instrument = $state<ExportInstrument>('concert');
   const hasTransposingPart = $derived(score !== null && score.parts.some((part) => part.transposition !== 0));
-  const editable = $derived(instrument === 'concert' && !(written && hasTransposingPart));
+  // A saved part view (SIB2-314) on show: its name, or '' for none. It carries its own instrument and bars to a line, so
+  // while one is chosen it stands in for `instrument`, and the same name drives the export URL.
+  let activeView = $state('');
+  const partViews = $derived(score?.meta.partViews ?? []);
+  const view = $derived(partViews.find((candidate) => candidate.name === activeView) ?? null);
+  const viewInstrument = $derived<ExportInstrument>(view === null ? instrument : ((view.instrument as ExportInstrument) ?? 'concert'));
+  const editable = $derived(viewInstrument === 'concert' && !(written && hasTransposingPart));
 
   // The score actually rendered: the stored one for the concert view, its written part otherwise.
   // `writtenPart` is a pure transform (@sibei/music), the same one the server runs before an export,
@@ -192,6 +198,8 @@
       ? null
       : ghost !== null
         ? ghost
+        : view !== null
+        ? applyPartView(score, view, { ownParts: written && hasTransposingPart })
         : instrument === 'concert'
         ? written
           ? writtenPart(score, 'concert', { ownParts: true })
@@ -269,6 +277,29 @@
     if (score === null || kind === (score.meta.layout ?? 'lead-sheet')) return;
     deselect();
     await runOps([{ type: 'meta.set', payload: { layout: kind === 'lead-sheet' ? null : kind } }]);
+  }
+
+  // Saving a part view (SIB2-314): the name and bars to a line typed here, with the instrument chosen above.
+  let viewDraftName = $state('');
+  let viewDraftBars = $state('');
+  async function handleSavePartView(): Promise<void> {
+    const name = viewDraftName.trim();
+    if (score === null || name === '') return;
+    const ok = await runOps([
+      {
+        type: 'partview.set',
+        payload: { name, instrument, barsPerSystem: viewDraftBars === '' ? null : Number(viewDraftBars) },
+      },
+    ]);
+    if (ok) {
+      activeView = name;
+      viewDraftName = '';
+    }
+  }
+  async function handleRemovePartView(): Promise<void> {
+    if (score === null || view === null) return;
+    const name = view.name;
+    if (await runOps([{ type: 'partview.rm', payload: { name } }])) activeView = '';
   }
 
   async function handleInstrumentNames(show: boolean): Promise<void> {
@@ -506,7 +537,7 @@
   );
   const review = $derived(score === null ? null : reviewSummary(score));
   const bars = $derived(score === null ? 0 : score.bars.filter((bar) => bar.number !== 0).length);
-  const route = $derived(exportRoute({ format, paper, font, instrument, pageNumbers, blankStaves, written: written && hasTransposingPart, barNumbers }));
+  const route = $derived(exportRoute({ format, paper, font, instrument, ...(view === null ? {} : { view: view.name }), pageNumbers, blankStaves, written: written && hasTransposingPart, barNumbers }));
   const formatLabel = $derived(FORMATS.find((f) => f.value === format)?.label ?? 'PDF');
 
   // The same font metrics `pages` above just rendered from — hit-testing calls the engraver's
@@ -2312,7 +2343,7 @@
 
       <RailPanel title="Part" open plain>
         {#snippet info()}
-          <p>A written part for a transposing instrument — a render-time view (ADR-0016). The concert chart is unchanged.</p>
+          <p>A written part for a transposing instrument — a render-time view (ADR-0016). The concert chart is unchanged. A saved view adds a name and its own bars to a line, so one chart prints as several parts (<code>partview set</code>, <code>export --view</code>); nothing is copied.</p>
         {/snippet}
         <select
           class="part-select"
@@ -2324,11 +2355,43 @@
             <option value={option.value}>{option.label} — {option.hint}</option>
           {/each}
         </select>
+        <div class="part-views">
+          {#if partViews.length > 0}
+            <div class="transpose-row">
+              <select class="part-select" aria-label="Saved view" bind:value={activeView}>
+                <option value="">No saved view</option>
+                {#each partViews as saved (saved.name)}
+                  <option value={saved.name}>{saved.name}{saved.barsPerSystem === undefined ? '' : ` · ${saved.barsPerSystem} bars a line`}</option>
+                {/each}
+              </select>
+              {#if view !== null}
+                <button type="button" class="transpose-btn" aria-label="Remove part view" disabled={saving} onclick={handleRemovePartView}>Remove</button>
+              {/if}
+            </div>
+          {/if}
+          <input
+            class="key-select"
+            type="text"
+            maxlength="40"
+            placeholder="Save as part view"
+            aria-label="Name of the part view"
+            bind:value={viewDraftName}
+          />
+          <div class="transpose-row">
+            <select class="key-select" aria-label="Bars to a line for the part view" bind:value={viewDraftBars}>
+              <option value="">Chart's lines</option>
+              {#each [1, 2, 3, 4, 5, 6, 7, 8] as count (count)}
+                <option value={String(count)}>{count} a line</option>
+              {/each}
+            </select>
+            <button type="button" class="transpose-btn" aria-label="Keep part view" disabled={saving || viewDraftName.trim() === ''} onclick={handleSavePartView}>Keep</button>
+          </div>
+        </div>
         {#if !editable}
           <!-- The part is drawn from the concert score by the same transform the export runs, so it
                is a true preview — but a preview, so the sheet says so and editing is off. -->
           <p class="control-note preview-note">
-            Previewing the {INSTRUMENTS.find((o) => o.value === instrument)?.label} part — a view,
+            Previewing the {view !== null ? view.name : INSTRUMENTS.find((o) => o.value === instrument)?.label} part — a view,
             nothing stored. Switch to <b>Concert score</b> to edit.
           </p>
         {/if}
@@ -2353,10 +2416,12 @@
           display={(value) => FORMATS.find((f) => f.value === value)?.label ?? value}
           onselect={(chosen) => (format = chosen)}
         />
-        <a class="export" href={exportUrl(score.id, { format, paper, font, instrument, pageNumbers, blankStaves, written: written && hasTransposingPart, barNumbers, page: Math.min(svgPage, pages.length) })} download>
+        <a class="export" href={exportUrl(score.id, { format, paper, font, instrument, ...(view === null ? {} : { view: view.name }), pageNumbers, blankStaves, written: written && hasTransposingPart, barNumbers, page: Math.min(svgPage, pages.length) })} download>
           Export {editable
             ? formatLabel
-            : `${INSTRUMENTS.find((o) => o.value === instrument)?.label} part`}
+            : view !== null
+              ? `${view.name} part`
+              : `${INSTRUMENTS.find((o) => o.value === instrument)?.label} part`}
         </a>
         {#if format === 'svg' && pages.length > 1}
           <!-- One SVG per page, like `export --svg`: say which page the link downloads rather than silently giving page 1. -->
@@ -2397,7 +2462,7 @@
               {pages.length} {pages.length === 1 ? 'page' : 'pages'}
               {#if multiLane}· <span class="lane-status" data-testid="active-lane">{laneLabel(score, activeLane)}</span>{/if}
               {#if clipNote !== null}· <span class="lane-status" data-testid="clip-note">{clipNote}</span>{/if}
-              {#if !editable}· <span class="part-flag">{INSTRUMENTS.find((o) => o.value === instrument)?.label} part</span>{/if}
+              {#if !editable}· <span class="part-flag">{view !== null ? view.name : INSTRUMENTS.find((o) => o.value === instrument)?.label} part</span>{/if}
             </span>
             {#if editable}
               <button
@@ -2792,6 +2857,12 @@
     gap: 8px;
   }
   .key-select,
+  .part-views {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 8px;
+  }
   .part-select {
     flex: 1;
     min-width: 0;

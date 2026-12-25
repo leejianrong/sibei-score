@@ -236,6 +236,28 @@ Needs, for example, first:
 {"type":"ending.rm","target":"bar3"}
 ```
 
+## partview.set
+
+Save a part view: a name, an instrument, and bars to a line of its own.
+
+```json
+{"type":"partview.set","payload":{"name":"Alto sax","instrument":"eb-alto","barsPerSystem":8}}
+```
+
+## partview.rm
+
+Remove a saved part view.
+
+Needs, for example, first:
+
+```json
+[{"type":"partview.set","payload":{"name":"Alto sax","instrument":"eb-alto"}}]
+```
+
+```json
+{"type":"partview.rm","payload":{"name":"Alto sax"}}
+```
+
 ## tuplet.set
 
 Group the next notes into a tuplet (a triplet is actual 3, normal 2).

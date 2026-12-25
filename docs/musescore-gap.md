@@ -57,7 +57,7 @@ Gaps 1 to 4 and 6 were built in that order (playback and MIDI first, then direct
 
 ### 4. Make a part
 - **MuseScore**: Parts button > Create new part > name > Open selected; a part is a *linked* score: edits in the score reach it, and Format > Style or a property change in the part desynchronises just that item; Layout panel eye icons choose its instruments and voices; one part per instrument exists by default. (basics/parts)
-- **Ours**: the Part rail select previews a transposing instrument as a render-time view and `export --for` prints it. There is **no per-part layout or style override** and no part that is an editable document.
+- **Ours**: the Part rail select previews a transposing instrument as a render-time view and `export --for` prints it. A saved **part view** (`partview set`, `export --view`, SIB2-314) adds a name and its own bars to a line, so one chart prints as several parts; page, fonts and styles are still not per part, and a part is not an editable document of its own.
 - **Read**: the largest real gap for band charts. Part *content* (transposed, in the right clef) we have; part *layout* we do not.
 
 ### 5. Export
