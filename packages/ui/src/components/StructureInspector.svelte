@@ -1,4 +1,5 @@
 <script lang="ts" module>
+  import InfoTip from './InfoTip.svelte';
   import { NAV_KINDS, NAV_SIGNS, NAV_TEXT } from '@sibei/model';
   import type { EndBarline, EndingRole, NavKind, StartBarline } from '@sibei/model';
   import type { BarStructure, LineBreakChoice, StructureEdits } from '../lib/structure-edits.js';
@@ -145,7 +146,7 @@
     </div>
   {:else}
     <div class="field">
-      <span class="field-label">Rehearsal letter · name</span>
+      <span class="field-head"><span class="field-label">Rehearsal letter · name</span><InfoTip label="What this does"><p>Type a letter to begin a section here — it forces a line break and prints as a rehearsal mark. Clear both to remove it.</p></InfoTip></span>
       <div class="field-row">
         <input
           class="txt letter"
@@ -164,13 +165,11 @@
       </div>
       {#if bar.isPickup}
         <p class="note">The pickup sits outside the four-bar grid, so a section here prints a mark but breaks no line.</p>
-      {:else if bar.letter === '' && bar.name === ''}
-        <p class="note">Type a letter to begin a section here — it forces a line break and prints as a rehearsal mark. Clear both to remove it.</p>
       {/if}
     </div>
 
     <div class="field">
-      <span class="field-label">Line break</span>
+      <span class="field-head"><span class="field-label">Line break</span><InfoTip label="What this does"><p><b>Ends line</b> breaks the line after this bar, even short of the grid. <b>Joins line</b> lets a bar that begins a section share the previous line instead of starting a new one — it needs a rehearsal letter or name above.</p></InfoTip></span>
       <SegmentedControl
         label="Line break"
         options={BREAK_OPTIONS.map((o) => o.value)}
@@ -179,10 +178,6 @@
         fill
         onselect={(chosen) => (lineBreak = chosen)}
       />
-      <p class="note">
-        <b>Ends line</b> breaks the line after this bar, even short of the grid. <b>Joins line</b> lets a bar that begins a section
-        share the previous line instead of starting a new one — it needs a rehearsal letter or name above.
-      </p>
     </div>
 
     <div class="field">
@@ -198,7 +193,7 @@
     </div>
 
     <div class="field">
-      <span class="field-label">Closing barline</span>
+      <span class="field-head"><span class="field-label">Closing barline</span><InfoTip label="What this does"><p>A <b>Repeat</b> close pairs with a <b>Repeat</b> open earlier — set both to bracket a repeated span.</p></InfoTip></span>
       <SegmentedControl
         label="Closing barline"
         options={END_OPTIONS.map((o) => o.value)}
@@ -207,13 +202,10 @@
         fill
         onselect={(chosen) => (end = chosen)}
       />
-      {#if end === 'repeat-end'}
-        <p class="note">A <b>Repeat</b> close pairs with a <b>Repeat</b> open earlier — set both to bracket a repeated span.</p>
-      {/if}
     </div>
 
     <div class="field">
-      <span class="field-label">Ending bracket</span>
+      <span class="field-head"><span class="field-label">Ending bracket</span><InfoTip label="What this does"><p><b>1 bar</b> opens and closes on this bar; <b>Start</b> / <b>Mid</b> / <b>End</b> span several. Numbers <code>1</code> or <code>1, 2</code>.</p></InfoTip></span>
       <SegmentedControl
         label="Ending role"
         options={ROLE_OPTIONS.map((o) => o.value)}
@@ -235,15 +227,11 @@
         {#if numbersError !== null}
           <p class="field-error">{numbersError}</p>
         {/if}
-        <p class="note">
-          <b>1 bar</b> opens and closes on this bar; <b>Start</b> / <b>Mid</b> / <b>End</b> span
-          several. Numbers <code>1</code> or <code>1, 2</code>.
-        </p>
       {/if}
     </div>
 
     <div class="field">
-      <span class="field-label">Navigation</span>
+      <span class="field-head"><span class="field-label">Navigation</span><InfoTip label="What this does"><p>A <b>sign</b> sits above the start of this bar; a <b>jump</b> (<i>To Coda</i>, <i>Fine</i>, <i>D.S. al Coda</i>) at its end. Navigation only: nothing plays or repeats from them (<code>nav set</code>).</p></InfoTip></span>
       <SegmentedControl
         label="Segno or coda sign"
         options={SIGN_OPTIONS.map((o) => o.value)}
@@ -266,10 +254,6 @@
           {/each}
         </select>
       </div>
-      <p class="note">
-        A <b>sign</b> sits above the start of this bar; a <b>jump</b> (<i>To Coda</i>, <i>Fine</i>, <i>D.S. al Coda</i>) at its end. Navigation only:
-        nothing plays or repeats from them (<code>nav set</code>).
-      </p>
     </div>
 
     {#if error !== null}
@@ -277,7 +261,7 @@
     {/if}
 
     <div class="field">
-      <span class="field-label">Text directions</span>
+      <span class="field-head"><span class="field-label">Text directions</span><InfoTip label="What this does"><p>Optional: a dashed line after the text, closing with a hook at the end of that bar.</p><p>Printed above the staff at that beat. Adding at a beat that has one replaces it.</p></InfoTip></span>
       {#each bar.texts as direction (direction.id)}
         <div class="field-row">
           <span class="mini-label">beat {direction.beat}</span>
@@ -324,18 +308,15 @@
           value={textUntil}
           oninput={(event) => (textUntil = (event.currentTarget as HTMLInputElement).value)}
         />
-        <span class="note">Optional: a dashed line after the text, closing with a hook at the end of that bar.</span>
       </div>
-      <p class="note">Printed above the staff at that beat. Adding at a beat that has one replaces it.</p>
     </div>
 
     <div class="field">
-      <span class="field-label">Bars</span>
+      <span class="field-head"><span class="field-label">Bars</span><InfoTip label="What this does"><p>Later bars renumber. Only an empty bar can be removed; undo brings either back.</p></InfoTip></span>
       <div class="field-row">
         <button type="button" class="btn btn-cancel" disabled={saving} onclick={onaddbar}>Add bar after</button>
         <button type="button" class="btn btn-cancel" disabled={saving} onclick={onrmbar}>Remove bar</button>
       </div>
-      <p class="note">Later bars renumber. Only an empty bar can be removed; undo brings either back.</p>
     </div>
 
     <div class="actions">
@@ -378,6 +359,12 @@
     display: flex;
     flex-direction: column;
     gap: 6px;
+  }
+  .field-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
   }
   .field-label {
     font-size: 11px;
@@ -429,15 +416,6 @@
     font-size: 11.5px;
     line-height: 1.5;
     color: var(--ink-faint);
-  }
-  .note b {
-    color: var(--ink-soft);
-    font-weight: 600;
-  }
-  .note code {
-    font-family: var(--mono);
-    font-size: 11px;
-    color: var(--accent);
   }
 
   .field-error {

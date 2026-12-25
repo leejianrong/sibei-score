@@ -1,4 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { Score } from '@sibei/model';
+import { barTarget, firstNoteTarget } from './support/geometry.js';
 import { startStack, type Stack } from './support/stack.js';
 
 /**
@@ -58,6 +60,43 @@ describe('rail declutter (SIB2-319)', () => {
       expect(await page.locator('.rail-scroll p.control-note').count()).toBe(0);
       // Each panel that explains itself has exactly one (i), in its header.
       expect(await page.locator('details.rail-panel[data-panel="Tempo"] > summary .tip-btn').count()).toBe(1);
+    } finally {
+      await page.close();
+    }
+  });
+
+  it('keeps field explanations out of the inspectors until asked (SIB2-322)', async () => {
+    const id = 'inspector-notes';
+    stack.cli(['new', '--id', id, '--title', 'Inspect', '--key', 'C', '--bars', '4']);
+    stack.cli(['note', 'add', id, 'bar1.beat1', '--pitch', 'C5', '--dur', '4']);
+    const { score } = stack.cli(['open', id]) as { score: Score };
+    const page = await stack.browser.newPage({ viewport: { width: 1440, height: 900 } });
+    try {
+      await page.goto(stack.scoreUrl(id), { waitUntil: 'domcontentloaded' });
+      await page.waitForSelector('.sheet');
+      const sheet = page.locator('.sheet').first();
+      const pane = page.getByTestId('selected-pane');
+
+      const note = firstNoteTarget(score);
+      let box = (await sheet.boundingBox())!;
+      await sheet.click({ position: { x: note.cx * box.width, y: note.cy * box.height } });
+      await expect.poll(() => pane.getByText('Duration', { exact: true }).count()).toBeGreaterThan(0);
+      const noteText = await pane.innerText();
+      expect(noteText).not.toContain('Applies at once');
+      expect(noteText).not.toContain('Shift-click a second note');
+
+      // The Slur field names its (i); opening it gives the sentence.
+      await pane.locator('.field-head', { hasText: 'Slur' }).locator('.tip-btn').click();
+      await expect.poll(() => page.locator('.tip-card:popover-open').textContent()).toContain('Shift-click a second note');
+      await page.keyboard.press('Escape');
+
+      const bar = barTarget(score, 2);
+      box = (await sheet.boundingBox())!;
+      await sheet.click({ position: { x: bar.cx * box.width, y: bar.cy * box.height } });
+      await page.getByLabel('Rehearsal letter').waitFor();
+      const barText = await pane.innerText();
+      expect(barText).not.toContain('Later bars renumber');
+      expect(barText).not.toContain('even short of the grid');
     } finally {
       await page.close();
     }

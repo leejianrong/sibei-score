@@ -12,6 +12,7 @@
    * **Save owns no version.** Like the note inspector, it hands the text up; `ScoreView` knows the
    * version, submits `chord.set`/`chord.rm` to the one write path, and owns the 409 reload.
    */
+  import InfoTip from './InfoTip.svelte';
   import { chordSymbol, serialise } from '@sibei/engrave';
   import { formatChord, parseChord } from '@sibei/music';
   import { untrack } from 'svelte';
@@ -95,7 +96,7 @@
     </div>
   {:else}
     <div class="field">
-      <span class="field-label">Symbol</span>
+      <span class="field-head"><span class="field-label">Symbol</span><InfoTip label="What this does"><p>A chord anchors to a beat, so two chords can share a bar. Save submits <code>chord.set</code>, the same op <code>{CLI_BINARY} chord set</code> sends.</p></InfoTip></span>
       <input
         class="chord-input"
         class:bad={reading.state === 'flagged'}
@@ -128,17 +129,18 @@
       </div>
     {/if}
 
-    <label class="pin">
+    <div class="pin-row">
+<label class="pin">
       <input
         type="checkbox"
         checked={spellingPinned}
         onchange={(event) => (spellingPinned = (event.currentTarget as HTMLInputElement).checked)}
       />
       <span class="pin-text">
-        Pin spelling
-        <em>Keeps this root through a transpose. Off, the destination key decides it.</em>
-      </span>
+        Pin spelling</span>
     </label>
+<InfoTip label="What this does"><p>Keeps this root through a transpose. Off, the destination key decides it.</p></InfoTip>
+</div>
 
     {#if error !== null}
       <p class="field-error">{error}</p>
@@ -155,10 +157,6 @@
       {/if}
     </div>
 
-    <p class="hint">
-      A chord anchors to a beat, so two chords can share a bar. Save submits <code>chord.set</code>,
-      the same op <code>{CLI_BINARY} chord set</code> sends.
-    </p>
   {/if}
 </div>
 
@@ -190,6 +188,12 @@
     display: flex;
     flex-direction: column;
     gap: 6px;
+  }
+  .field-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
   }
   .field-label {
     font-size: 10.5px;
@@ -321,18 +325,17 @@
     color: var(--flag);
   }
 
-  .hint {
-    font-size: 11px;
-    color: var(--ink-faint);
-    line-height: 1.55;
-    margin: 0;
-  }
-  .hint code {
-    font-size: 10.5px;
-    color: var(--ink-soft);
-  }
 
   /* The spelling pin (V6e, ADR-0017), the chord twin of the note inspector's. */
+  .pin-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 9px;
+  }
+  .pin-row > .pin {
+    flex: 1;
+  }
   .pin {
     display: flex;
     align-items: flex-start;
@@ -351,14 +354,6 @@
     font-size: 12.5px;
     color: var(--ink);
     line-height: 1.4;
-  }
-  .pin-text em {
-    display: block;
-    font-style: normal;
-    font-size: 11px;
-    color: var(--ink-faint);
-    margin-top: 2px;
-    line-height: 1.5;
   }
 
   .conflict {
