@@ -159,6 +159,19 @@ export interface RestAddPayload {
  * rejected (ADR-0012). The parsed structure is not stored — the text is the truth, and any reader
  * that needs the structure re-parses it, the same way the engraver and transposition will.
  */
+/**
+ * Move a chord symbol or text direction by hand from where layout put it (SIB2-313). The target is its beat (`bar3.beat1`,
+ * with `object` saying which) or its id (`chord-7`, `annotation-3`). Absolute, not a step: 0, 0 puts it back.
+ */
+export interface NudgeSetPayload {
+  /** Which object a beat address means; an id names its own. Defaults to `chord`. */
+  object?: 'chord' | 'text';
+  /** Staff spaces to the right (negative: left). */
+  dx: number;
+  /** Staff spaces downward (negative: up, toward the top of the page). */
+  dy: number;
+}
+
 export interface ChordSetPayload {
   /** The chord symbol as typed. `Cmaj7`, `F#m7b5`, `N.C.`, or something the grammar cannot read. */
   text: string;
@@ -575,6 +588,7 @@ export type Operation =
   | { type: 'chord.rm'; target: string }
   | { type: 'text.set'; target: string; payload: TextSetPayload }
   | { type: 'text.rm'; target: string }
+  | { type: 'nudge.set'; target: string; payload: NudgeSetPayload }
   | { type: 'transpose'; payload: TransposePayload }
   | { type: 'section.set'; target: string; payload: SectionSetPayload }
   | { type: 'section.rm'; target: string; payload?: SectionRmPayload }
@@ -632,6 +646,7 @@ export const OPERATION_TYPES: readonly OperationType[] = [
   'chord.rm',
   'text.set',
   'text.rm',
+  'nudge.set',
   'transpose',
   'section.set',
   'section.rm',
