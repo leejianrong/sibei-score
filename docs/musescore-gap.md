@@ -94,11 +94,11 @@ Read on 2026-12-24 from the repo's README and `docs/` (github.com/ghchen99/mcp-m
 | Surface | ~100 verbs, one per UI action | 7 tools: `list_scores`, `read_score`, `create_score`, `edit_score`, `undo`, `redo`, `export_score`; `edit_score` takes our op batches |
 | Atomicity and undo | `processSequence` stops at the first failure; `undo` | a batch is atomic and one undo; stale writes are refused (`currentVersion`) |
 | Seeing the result | `render` returns an image | `export_score` PDF is the render |
-| Checking the music | `check_measures` | bar validity is flagged in the document and `show`; no dedicated tool |
-| Reading | paged `get_score` | `read_score` returns the document |
+| Checking the music | `check_measures` | `check_bars` (bars that do not fill the meter, SIB2-316), `lint_score` (authoring problems), `edit_score` `dryRun` (`invalidBars` before writing) |
+| Reading | paged `get_score` (16 bars at a time) | `read_score` with a `bars` range (`"5-8"`), as a text projection or JSON |
 | Auth | local only; auto-connect off because any local program can reach the broker | OAuth 2.1 and scoped `mcp:` tokens |
 
-**What we could take from it (none done; each would be a card if wanted).** A `check_bars` tool that returns only the flagged bars (cheap, we already compute them); paging for `read_score` on long charts; a way to get a render back as an image an agent can look at, not only a PDF.
+**What we could take from it (`check_bars` is done, SIB2-316; `read_score` paging turned out to exist already as its `bars` range, which this page first missed; the render-as-image idea is SIB2-318).** A way to get a render back as an image an agent can look at, not only a PDF.
 
 **What it does not change.** It would let an agent drive MuseScore, which does not time a person, so the timed human run below stands. For interchange checks, the headless converter used under "Measured" is simpler and needs no plugin.
 
