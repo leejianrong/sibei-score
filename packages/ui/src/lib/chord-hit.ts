@@ -80,7 +80,9 @@ export function pageChordBoxes(page: LayoutPage, font: MusicFont): ChordBox[] {
       for (const item of bar.items) {
         if (item.kind !== 'chordSymbol' && item.kind !== 'annotation') continue;
         // A staved system stamps the aligned x on the item itself; a lead sheet leaves it to the anchor note.
-        const x = item.x ?? (item.anchorItemId === null ? fallbackX(bar) : (noteX.get(item.anchorItemId) ?? fallbackX(bar)));
+        const placedX = item.x ?? (item.anchorItemId === null ? fallbackX(bar) : (noteX.get(item.anchorItemId) ?? fallbackX(bar)));
+        // The box follows a hand nudge (SIB2-313), so a moved symbol is still the thing under the pointer.
+        const x = placedX + units(item.nudge?.dx ?? 0);
         const width = Math.max(SIZE * 1.5, item.text.length * CHAR);
         boxes.push({
           chordId: item.kind === 'chordSymbol' ? item.chordId : item.annotationId,
@@ -90,7 +92,7 @@ export function pageChordBoxes(page: LayoutPage, font: MusicFont): ChordBox[] {
           text: item.text,
           plain: item.kind === 'annotation',
           x,
-          y: baseline - RISE,
+          y: baseline + units(item.nudge?.dy ?? 0) - RISE,
           width,
           height: RISE + SIZE * 0.35,
         });

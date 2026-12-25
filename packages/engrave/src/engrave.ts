@@ -755,6 +755,8 @@ function engraveBar(
     text: string;
     plain: boolean;
     flagged: boolean;
+    /** Moved by hand from where it was placed, in staff spaces (SIB2-313). */
+    nudge?: { dx: number; dy: number };
     /** A text direction's dashed line, drawn after the text (SIB2-170). */
     line?: { endsHere: boolean };
   }[] = [];
@@ -896,6 +898,7 @@ function engraveBar(
           text: item.text,
           plain: false,
           flagged: item.flagged,
+          ...(item.nudge === undefined ? {} : { nudge: item.nudge }),
         });
         break;
 
@@ -908,6 +911,7 @@ function engraveBar(
           text: item.text,
           plain: true,
           flagged: item.flagged,
+          ...(item.nudge === undefined ? {} : { nudge: item.nudge }),
           ...(item.line === undefined ? {} : { line: item.line }),
         });
         break;
@@ -1102,17 +1106,19 @@ function engraveBar(
   // two (SIB2-165). Symbols that still touch are pushed right, never left over their own beat.
   const chordXs = chordPositions(chords, placed, bar, options.chordFontSize, options.chordStyle, mode.aligned);
   for (const [index, chord] of chords.entries()) {
-    const x = chordXs[index] ?? bar.x + bar.prefixWidth + units(1);
+    // A hand nudge (SIB2-313) moves the symbol and its wash after the spacing is done, so it never re-pushes a neighbour.
+    const x = (chordXs[index] ?? bar.x + bar.prefixWidth + units(1)) + units(chord.nudge?.dx ?? 0);
+    const y = bands.chordBaseline + units(chord.nudge?.dy ?? 0);
     // A flagged chord symbol or annotation gets a wash behind it (ADR-0019). Its box is
     // estimated from the character count, never measured (ADR-0015).
     if (chord.flagged) {
-      shading.push(flaggedChordShade(x, chord.text.length, bands.chordBaseline, options.chordFontSize));
+      shading.push(flaggedChordShade(x, chord.text.length, y, options.chordFontSize));
     }
     before.push(
       chordSymbol({
         text: chord.text,
         x,
-        y: bands.chordBaseline,
+        y,
         size: options.chordFontSize,
         plain: chord.plain,
         style: options.chordStyle,
