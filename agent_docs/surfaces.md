@@ -192,3 +192,20 @@ caret, rendered through the one `layout()` + `engravePage()` path; the adapter o
 ## Dragging a note (SIB2-307)
 
 `lib/drag.ts` (pure) plans a drop from the layout the sheet was drawn from: over another beat, bar or staff it is a **move** (`selectionOps`' sibling `moveOps` in `selection.ts`: `note.rm` + `rest.add` + `range.paste`, as one batch); on its own beat a vertical drag is a **re-pitch** (`selectionOps` 'step'). `SheetStack` owns the pointer events (capture, the 5px threshold, swallowing the click after a drag, Escape to cancel); `ScoreView` owns the gesture state and submits through `runOps`, so a drag is one batch and one undo. There is no drag-specific op: do not add one. A move gives the notes new ids, like cut and paste.
+
+## The score view's rail: three groups (SIB2-321)
+
+The rail's panels sit under three headings, in the order a person works. The axis is where a setting lives, which is
+also what an agent needs to know:
+
+- **Chart** is what is stored in the chart and travels with it: Transpose, Staves and voices, Title block, Tempo,
+  Clef and key, Chord symbols.
+- **Page** is how it is laid out and printed: Bars per line, Layout, Page setup, Footer, Face, Paper, Page numbers,
+  Bar numbers, Blank staves. (Several are render choices that are *not* stored; each panel's (i) says which.)
+- **Parts and export** is leaving the chart: Transposing parts, Part, Export.
+
+The headings are plain labels, not collapsible: every panel keeps its own open/closed memory (`rail-panels.ts`), and
+the command palette reaches a panel by name whatever group it is in (`RAIL_PANELS` in `lib/commands.ts`). Dorico's modes
+(Write, Engrave, Play, Print) were the reference; a mode switch that hides panels was not taken because every panel
+here is one click away and a hidden control is one a palette search has to un-hide. Revisit if the rail grows past
+about twenty panels.

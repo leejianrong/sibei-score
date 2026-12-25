@@ -130,10 +130,10 @@ describe('the protocol', () => {
   it('lists only the tools a token may run', async () => {
     const both = await userWithToken('alice');
     const names = (await rpc(both.token, 'tools/list')).json().result.tools.map((t: { name: string }) => t.name);
-    expect(names).toEqual(['list_scores', 'read_score', 'lint_score', 'create_score', 'edit_score', 'undo', 'redo', 'export_score']);
+    expect(names).toEqual(['list_scores', 'read_score', 'lint_score', 'check_bars', 'create_score', 'edit_score', 'undo', 'redo', 'export_score']);
     const reader = await userWithToken('bob', ['mcp:read']);
     const readable = (await rpc(reader.token, 'tools/list')).json().result.tools.map((t: { name: string }) => t.name);
-    expect(readable).toEqual(['list_scores', 'read_score', 'lint_score', 'export_score']);
+    expect(readable).toEqual(['list_scores', 'read_score', 'lint_score', 'check_bars', 'export_score']);
   });
 
   it('gives every tool a JSON schema an agent can use', async () => {
@@ -147,6 +147,47 @@ describe('the protocol', () => {
     expect(edit.inputSchema.required).toEqual(['id', 'expectedVersion', 'operations']);
     expect(edit.inputSchema.properties.operations.items.properties.type.enum).toContain('chord.set');
     expect(edit.inputSchema.properties.operations.items.properties.type.enum).not.toContain('score.import');
+  });
+
+  it('marks reads as read-only and nothing as destructive, so a client can decide when to ask (SIB2-300)', async () => {
+    const { token } = await userWithToken('alice');
+    const tools = (await rpc(token, 'tools/list')).json().result.tools as { name: string; annotations: Record<string, boolean> }[];
+    for (const tool of tools) {
+      expect(tool.annotations.destructiveHint, tool.name).toBe(false);
+      expect(tool.annotations.openWorldHint, tool.name).toBe(false);
+    }
+    const readOnly = tools.filter((t) => t.annotations.readOnlyHint).map((t) => t.name);
+    expect(readOnly).toEqual(['list_scores', 'read_score', 'lint_score', 'check_bars', 'export_score']);
+  });
+
+  it('keeps every input schema to plain JSON Schema a strict client accepts (SIB2-300)', async () => {
+    const { token } = await userWithToken('alice');
+    const tools = (await rpc(token, 'tools/list')).json().result.tools as { name: string; inputSchema: Record<string, unknown> }[];
+    const banned = ['$ref', '$defs', 'oneOf', 'anyOf', 'allOf', 'not', 'patternProperties'];
+    const walk = (node: unknown, where: string): void => {
+      if (Array.isArray(node)) return node.forEach((n, i) => walk(n, `${where}[${i}]`));
+      if (typeof node !== 'object' || node === null) return;
+      const schema = node as Record<string, unknown>;
+      for (const key of banned) expect(schema, `${where} uses ${key}`).not.toHaveProperty(key);
+      if (schema.type === 'array') expect(schema, `${where} is an array with no items`).toHaveProperty('items');
+      if (schema.type === 'object' && schema.properties !== undefined) {
+        const names = Object.keys(schema.properties as object);
+        for (const required of (schema.required as string[] | undefined) ?? []) {
+          expect(names, `${where} requires ${required} but does not define it`).toContain(required);
+        }
+        for (const [name, child] of Object.entries(schema.properties as Record<string, Record<string, unknown>>)) {
+          expect(child.type !== undefined || child.enum !== undefined, `${where}.${name} has no type`).toBe(true);
+          walk(child, `${where}.${name}`);
+        }
+      }
+      if (schema.items !== undefined) walk(schema.items, `${where}.items`);
+    };
+    for (const tool of tools) {
+      expect(tool.name, 'tool name').toMatch(/^[a-zA-Z0-9_-]{1,64}$/);
+      expect(tool.inputSchema.type, tool.name).toBe('object');
+      expect(tool.inputSchema.additionalProperties, tool.name).toBe(false);
+      walk(tool.inputSchema, tool.name);
+    }
   });
 
   it('answers an unknown method and an unknown tool as JSON-RPC errors', async () => {
@@ -190,6 +231,33 @@ describe('the tools', () => {
 
     const listed = await call(token, 'list_scores');
     expect(listed.structuredContent.scores).toMatchObject([{ id: 'soul', version: 2, title: 'Chart soul' }]);
+  });
+
+  it('check_bars lists only the bars that do not fill the meter (SIB2-316)', async () => {
+    const { token } = await userWithToken('alice');
+    await call(token, 'create_score', { operations: createOps('soul') });
+    const blank = await call(token, 'check_bars', { id: 'soul' });
+    expect(blank.structuredContent).toMatchObject({ ok: true, invalidBars: [] });
+
+    await call(token, 'edit_score', {
+      id: 'soul',
+      expectedVersion: 1,
+      operations: [
+        { type: 'note.add', target: 'bar1.beat1', payload: { pitch: 'E5', duration: { value: 4, dots: 0 } } },
+        { type: 'note.add', target: 'bar2.beat1', payload: { pitch: 'F5', duration: { value: 2, dots: 0 } } },
+      ],
+    });
+    const checked = await call(token, 'check_bars', { id: 'soul' });
+    expect(checked.isError).toBeUndefined();
+    expect(checked.structuredContent).toMatchObject({
+      version: 2,
+      ok: false,
+      meterNote: '2 bars do not fill the meter',
+      invalidBars: [
+        { bar: 1, status: 'under', beats: 3 },
+        { bar: 2, status: 'under', beats: 2 },
+      ],
+    });
   });
 
   it('writes through the applier: the same edit over /v1/ and /mcp lands in one log, and undo undoes a batch', async () => {
