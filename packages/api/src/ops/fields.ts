@@ -19,7 +19,7 @@ import type { Operation, OperationType } from './operations.js';
 const KNOWN_FIELDS: Record<OperationType, readonly string[]> = {
   'score.create': ['id', 'title', 'composer', 'style', 'key', 'time', 'barCount', 'pickup', 'bars', 'instruments', 'parts'],
   'score.import': ['document'],
-  'meta.set': ['title', 'subtitle', 'composer', 'arranger', 'style', 'key', 'time', 'footer', 'footerPages', 'signaturePolicy', 'chordStyle', 'barsPerSystem', 'tempo', 'layout', 'showInstrumentNames'],
+  'meta.set': ['title', 'subtitle', 'composer', 'arranger', 'style', 'key', 'time', 'footer', 'footerPages', 'signaturePolicy', 'chordStyle', 'barsPerSystem', 'tempo', 'layout', 'showInstrumentNames', 'chordDiagrams'],
   'note.add': ['pitch', 'drum', 'head', 'duration', 'accidental', 'tie', 'spellingPinned', 'articulations', 'id'],
   'note.set': ['pitch', 'drum', 'head', 'duration', 'accidental', 'tie', 'spellingPinned', 'articulations'],
   'note.rm': [],
@@ -33,6 +33,7 @@ const KNOWN_FIELDS: Record<OperationType, readonly string[]> = {
   'chord.rm': [],
   'text.set': ['text', 'until', 'id'],
   'text.rm': [],
+  'nudge.set': ['object', 'dx', 'dy'],
   transpose: ['to'],
   'section.set': ['letter', 'name', 'id'],
   'section.rm': [],

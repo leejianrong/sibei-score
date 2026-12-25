@@ -117,9 +117,10 @@ sbscore rm <id>                              # delete a chart (destroys its op l
 sbscore meta set <id> [--title T] [--subtitle S] [--composer C] [--arranger A] [--style S] [--key K] [--time 4/4]
                       [--footer TEXT] [--footer-pages first|last|all]
                       [--signature-policy every|first|page]
-                      [--chord-style standard|dash|words|real-book]
+                      [--chord-style standard|dash|words|real-book|nashville|roman]
                       [--layout lead-sheet|score]
                       [--instrument-names on|off]
+                      [--chord-diagrams on|off]
                       [--tempo 4=120]
 ```
 
@@ -154,9 +155,22 @@ widen. Bar numbers stay on each system. It is a logged, undoable edit with a con
 rail, it shows in `show`, and MusicXML has no home for it.
 `--chord-style` chooses how the chart prints its chords, in the PDF and the browser alike (one render
 path, so they match byte for byte): `standard` (the default: `Δ7`, `m7`, `ø7`), `dash` (`Δ7`, `-7`,
-`-7♭5`), `words` (`maj7`, `min7`, `min7♭5`, `dim`, `aug`) or `real-book` (`MA7`, `MI7`, `MI7♭5`). It is
-a rendering choice only: the stored chord text, `show` and MusicXML are unchanged, and MusicXML does not
+`-7♭5`), `words` (`maj7`, `min7`, `min7♭5`, `dim`, `aug`) or `real-book` (`MA7`, `MI7`, `MI7♭5`). Two more draw the
+**root as its degree in the chart's key** (SIB2-310): `nashville` (`1Δ7`, `6m7`, `2m7`, `57`, `♭3`; the quality number is raised as usual) and `roman`
+(`IΔ7`, `vi7`, `ii7`, `V7`, `♭III`; lower case for a minor or diminished chord, which then has no `m`). A degree is the letter
+distance from the key's tonic plus the semitone offset from that major-scale degree, so `E♭` in C is `♭3`, and a minor key is read
+against the same major scale from its own tonic (`C` in A minor is `♭3`). Change the key and the numbers follow; a transposed part keeps
+its degrees. It is a rendering choice only: the stored chord text, `show` and MusicXML are unchanged, and MusicXML does not
 carry the style. `standard` clears it. It is a logged, undoable edit with a select in the score view's rail.
+
+`--chord-diagrams on` (SIB2-311) draws a **guitar chord diagram** over each chord symbol that has one: six strings,
+four frets, a dot per fretted string, `o` open, `x` muted, and `5fr` beside it when the shape sits up the neck. It is
+a suggestion derived from the chord text, never stored: a small table of movable E-shape and A-shape fingerings slid to the
+root (the lower of the two), with the open shapes where they fall. A chord with tensions or a slash bass shows its plain
+shape; one the table has no shape for (`C5`, `alt`, sus2, minor-major seventh) gets none. Off is the default and a chart
+without it is laid out and printed exactly as before; on, a system with chords gains a band above the chord row. The
+checkbox is in the Chord symbols panel. MusicXML carries nothing for it. These are suggestions for a lead sheet, not a
+fingering a guitarist has vetted.
 
 `--layout` says how the systems of a chart with several staves are broken (ADR-0041 section 5): `lead-sheet`
 (the default, and what a chart without the setting does) keeps the four-bar grid of a lead sheet, `score` breaks a
@@ -281,6 +295,7 @@ sbscore chord set <id> <address> --text "F#m7b5" [--spell]      # upsert a chord
 sbscore chord rm  <id> <address>
 sbscore text set <id> <address> --text "(unis.)" [--until bar8]   # a text direction above the staff, optional dashed line
 sbscore text rm  <id> <address|annotation-id>
+sbscore nudge <id> <address|id> --dx 1.5 --dy -1 [--object text]   # move a chord or text by hand, staff spaces; 0 0 undoes it
 sbscore fermata set <id> <address>                               # a fermata over a note or rest
 sbscore fermata rm  <id> <address>
 sbscore grace add <id> <address> --pitch D5 [--dur 8|16|32] [--slash]   # a grace note before a note
@@ -309,6 +324,14 @@ A **text direction** — a cue, a tempo, "unis.", "solo on form" — is free tex
 band beside any chord at that beat, and `show` lists it under its bar with the beat and an `annotation-N`
 id, which `text rm` takes as well as the beat. MusicXML carries it as `<words>`. In the browser, select a
 bar: the Structure panel has a Text directions field.
+
+**Nudging** (SIB2-313): `sbscore nudge <id> bar4.beat1 --dx 1.5 --dy -1` moves the chord symbol at that beat by hand, in
+staff spaces (right and down are positive), and `--object text` moves the text direction there instead; `chord-7` and
+`annotation-3` name their own. The offset is stored on the object (`show` lists it as a `nudge` line under the bar),
+so it survives re-layout, a re-typed chord (`chord set`) and a transposed part, and it prints in the PDF and the browser
+alike. It is absolute: `--dx 0 --dy 0` puts the object back, and it is limited to 30 staff spaces either way. A nudge moves
+the symbol after spacing is done, so it never pushes a neighbour; a text direction's dashed line stays where it was.
+In the browser, select a chord: the inspector has Nudge arrows. Dynamics are not nudgeable yet.
 
 `--until bar8` (or a bare `8`) adds a **dashed continuation line** after the text, running to the end of bar 8
 and closing with a small hook: `text set <id> bar4.beat1 --text 'solo' --until bar8`. The line crosses barlines and

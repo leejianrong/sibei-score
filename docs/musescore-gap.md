@@ -18,7 +18,7 @@ A planning note, not a decision of record.
 | MusicXML in/out, PDF out | yes | yes |
 | Jazz chord typography | partial | yes, our own grammar and engraver |
 | Undo/redo, live multi-surface editing | undo only | op log, browser, CLI and MCP |
-| Playback with a cursor; MIDI export; MIDI keyboard input | yes | yes (playbackPlan and browser playback; `export --midi`; Web MIDI into note input), **never heard or tried by a human** |
+| Playback with a cursor; MIDI export; MIDI keyboard input | yes | yes (playbackPlan and browser playback; `export --midi`; Web MIDI into note input), **never heard or tried by a human**. The rail's Mixer panel (SIB2-312) mutes, solos, sets volume and picks a synthesised sound per part and for the chords; it is a way of listening kept in the browser per chart, not stored in the chart, and the sounds are oscillator stand-ins, not instrument samples |
 | Drag to move or re-pitch a note | yes | yes (SIB2-307, one undo step); not tried by a human |
 | Searchable commands, rebindable shortcuts | shortcuts yes; no command search found in the handbook | Ctrl/⌘ K palette and rebinding (SIB2-308); not tried by a human |
 | Authoring by an LLM | no | yes (epic E13) |
@@ -27,7 +27,7 @@ A planning note, not a decision of record.
 
 Closed since this page was written, by code only (none has been hand-tried): 1 playback, 2 MIDI export and keyboard input, 3 drag, 4 command palette and shortcuts, 6 jazz articulations. Open:
 
-5. **Chord notation systems**: only standard chord symbols. MuseScore adds Roman numerals and Nashville numbers (Add > Text) and fretboard diagrams.
+5. **Chord notation systems**: only standard chord symbols. MuseScore adds Roman numerals and Nashville numbers (Add > Text) and fretboard diagrams. Since this was written we have guitar diagrams (SIB2-311, `meta set --chord-diagrams`, a fixed table of movable shapes, not a custom-fingering editor); the numeral styles are SIB2-310.
 7. **Layout control**: no manual nudging of an object's position.
 8. **Parts**: instrument parts are a render-time view; MuseScore has linked parts (below).
 9. **Audio and video export, MEI, Braille**: MuseScore exports them (file-export page); we do not and have no plan to.

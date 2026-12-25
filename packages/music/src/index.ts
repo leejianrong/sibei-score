@@ -5,3 +5,4 @@ export * from './correct.js';
 export * from './transpose.js';
 export * from './part.js';
 export * from './playback.js';
+export * from './guitar.js';

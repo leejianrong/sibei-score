@@ -174,7 +174,16 @@ export interface ChordStyle {
   triangleScale: number;
   /** A slash chord's bass: `inline` on the baseline (`Bb6/F`), or `stacked` under a diagonal rule. */
   slash: SlashStyle;
+  /**
+   * Draw each root as its degree in the key instead of a letter (SIB2-310): `nashville` is `1`..`7` with `♭`/`♯`
+   * in front, `roman` is `I`..`VII`, lower case for a minor or diminished chord (which then drops its `m`).
+   * It needs `tonic`, which the engraver fills in from the score's key; without one the letter is drawn.
+   */
+  degrees?: DegreeStyle;
+  tonic?: { step: Root['step']; alter: Root['alter'] };
 }
+
+export type DegreeStyle = 'nashville' | 'roman';
 
 export type SlashStyle = 'inline' | 'stacked';
 
@@ -227,6 +236,10 @@ export const CHORD_STYLE_PRESET_STYLES: Record<ChordStylePreset, ChordStyle> = {
     augmented: 'aug',
     parenthesizeAlterations: false,
   },
+  /** `1maj7`, `2m7`, `♭3`: the Nashville number system, against the key. */
+  nashville: { ...CANONICAL_CHORD_STYLE, degrees: 'nashville' },
+  /** `Imaj7`, `ii7`, `♭VII7`: Roman numerals, lower case for minor, against the key. */
+  roman: { ...CANONICAL_CHORD_STYLE, degrees: 'roman' },
 };
 
 /** The `ChordStyle` a stored preset name draws; an unknown or absent name is the canonical style. */
@@ -341,7 +354,8 @@ function chordParts(
     label += run;
   };
 
-  push(formatRootStyled(s.root, style));
+  const lowerRoman = style.degrees === 'roman' && (s.triad === 'minor' || s.triad === 'diminished' || isHalfDiminished(s));
+  push(formatRootStyled(s.root, style, lowerRoman));
 
   // A half-diminished chord drawn `ø` is the `m` and the `♭5` said once as a glyph; a `spell` style
   // draws it as the ordinary `m7♭5` it is, so it flows through the normal path with the `♭5` shown.
@@ -350,7 +364,10 @@ function chordParts(
   if (halfDimCircle) {
     push('ø');
   } else {
-    if (s.triad === 'minor') push(minorMarker(style));
+    // A Roman numeral says minor by its case, so it carries no `m` as well.
+    if (s.triad === 'minor') {
+      if (style.degrees !== 'roman' || style.tonic === undefined) push(minorMarker(style));
+    }
     else if (s.triad === 'augmented') push(augmentedMarker(style));
     else if (s.triad === 'diminished') push(diminishedMarker(style));
 
@@ -422,8 +439,29 @@ function netRise(runs: readonly (SvgElement | string)[]): number {
   );
 }
 
-function formatRootStyled(root: Root, style: ChordStyle): string {
+function formatRootStyled(root: Root, style: ChordStyle, lowerRoman = false): string {
+  if (style.degrees !== undefined && style.tonic !== undefined) return degreeLabel(root, style.tonic, style.degrees, lowerRoman);
   return `${root.step}${styledAccidental(formatAlter(root.alter), style.rootAccidental)}`;
+}
+
+const STEP_INDEX: Record<Root['step'], number> = { C: 0, D: 1, E: 2, F: 3, G: 4, A: 5, B: 6 };
+const STEP_PITCH_CLASS: Record<Root['step'], number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+/** Semitones above the tonic of each degree of the major scale. */
+const MAJOR_SCALE = [0, 2, 4, 5, 7, 9, 11];
+const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
+
+/**
+ * A root as its degree in the key's major scale: the letter distance names the degree, and the semitone difference
+ * from where that degree sits names the accidental (`E♭` in C is `♭3`, `G♯` is `♯5`). A minor key is read against the
+ * same major scale from its own tonic, so its third is `♭3`. Pure arithmetic on spelling, never a measurement.
+ */
+export function degreeLabel(root: Root, tonic: { step: Root['step']; alter: Root['alter'] }, kind: DegreeStyle, lower = false): string {
+  const degree = (STEP_INDEX[root.step] - STEP_INDEX[tonic.step] + 7) % 7;
+  const semitones = (((STEP_PITCH_CLASS[root.step] + root.alter) - (STEP_PITCH_CLASS[tonic.step] + tonic.alter)) % 12 + 12) % 12;
+  const offset = ((semitones - (MAJOR_SCALE[degree] ?? 0) + 18) % 12) - 6;
+  const accidental = offset < 0 ? FLAT.repeat(-offset) : offset > 0 ? SHARP.repeat(offset) : '';
+  const number = kind === 'nashville' ? String(degree + 1) : lower ? (ROMAN[degree] ?? '').toLowerCase() : (ROMAN[degree] ?? '');
+  return `${accidental}${number}`;
 }
 
 /** ASCII `b`/`#` (as `formatAlter` and the tension code produce them) → the chosen glyph form. */

@@ -545,6 +545,7 @@ export interface MetaSetPayload {
   layout?: 'lead-sheet' | 'score' | null;
   /** Print each part's name at the left of its staves (SIB2-286). */
   showInstrumentNames?: boolean | null;
+  chordDiagrams?: boolean | null;
   /** The tempo mark (SIB2-177); null removes it. */
   tempo?: { unit: { value: number; dots: number }; bpm: number } | null;
 }
@@ -583,6 +584,8 @@ export type Operation =
   // Save and remove a part view (SIB2-314): an instrument and a bars-to-a-line of its own, by name.
   | { type: 'partview.set'; payload: { name: string; instrument?: string; barsPerSystem?: number | null } }
   | { type: 'partview.rm'; payload: { name: string } }
+  // Move a chord or text direction by hand, in staff spaces (SIB2-313); 0, 0 puts it back.
+  | { type: 'nudge.set'; target: string; payload: { object?: 'chord' | 'text'; dx: number; dy: number } }
   | { type: 'transpose'; payload: TransposePayload }
   | { type: 'section.set'; target: string; payload: SectionSetPayload }
   | { type: 'section.rm'; target: string }

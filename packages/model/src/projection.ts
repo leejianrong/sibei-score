@@ -81,6 +81,7 @@ export function projectScore(score: Score, options: ProjectionOptions = {}): str
   for (const view of score.meta.partViews ?? []) {
     lines.push(`  part view: ${JSON.stringify(view.name)} (${view.instrument}${view.barsPerSystem === undefined ? '' : `, ${view.barsPerSystem} bars to a line`})`);
   }
+  if (score.meta.chordDiagrams === true) lines.push('  chord diagrams: shown');
   if (score.meta.page !== undefined) lines.push(`  page: ${pageText(score.meta.page)}`);
 
   // The wording lives in `review.ts`, not here, because the score rail says the same sentence
@@ -272,6 +273,8 @@ function rowFor(bars: BarView[], score: Score, label?: string): string[] {
     if (graces !== null) lines.push(`   ${graces}`);
     const directions = textLine(bar, score.meta.time, score);
     if (directions !== null) lines.push(`   ${directions}`);
+    const nudges = nudgeLine(bar);
+    if (nudges !== null) lines.push(`   ${nudges}`);
   }
   return lines;
 }
@@ -319,6 +322,20 @@ function cell(bar: BarView, time: TimeSignature): string {
     for (let offset = 0; offset < text.length; offset += 1) slots[at + offset] = text[offset] ?? ' ';
   }
   return `|${slots.join('')}`;
+}
+
+/**
+ * `bar4   nudge  chord-7 +1.5,-2  annotation-3 0,+1` — the chords and text directions moved by hand (SIB2-313), as
+ * `dx,dy` in staff spaces (right and down positive) with the id `nudge set` accepts. Only printed for a bar that has any.
+ */
+function nudgeLine(bar: BarView): string | null {
+  const moved = [...bar.chords, ...bar.annotations]
+    .filter((object) => object.nudge !== undefined)
+    .sort((a, b) => a.onset - b.onset);
+  if (moved.length === 0) return null;
+  const signed = (n: number): string => (n > 0 ? `+${n}` : String(n));
+  const parts = moved.map((object) => `${object.id} ${signed(object.nudge!.dx)},${signed(object.nudge!.dy)}`);
+  return `${`bar${bar.number}`.padEnd(7)}nudge ${parts.join('  ')}`;
 }
 
 /**
