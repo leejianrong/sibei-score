@@ -30,12 +30,11 @@ Closed since this page was written, by code only (none has been hand-tried): 1 p
 5. **Chord notation systems**: only standard chord symbols. MuseScore adds Roman numerals and Nashville numbers (Add > Text) and fretboard diagrams.
 7. **Layout control**: no manual nudging of an object's position.
 8. **Parts**: instrument parts are a render-time view; MuseScore has linked parts (below).
-9. **MIDI export has no browser control**: `sbscore export --midi` exists, the Export rail offers PDF and MusicXML only. That breaks the "every capability has a CLI verb *and* a UI control" rule (Q79). Found while writing this page.
-10. **Audio and video export, MEI, Braille**: MuseScore exports them (file-export page); we do not and have no plan to.
+9. **Audio and video export, MEI, Braille**: MuseScore exports them (file-export page); we do not and have no plan to.
 
 ## Order
 
-Gaps 1 to 4 and 6 were built in that order (playback and MIDI first, then direct manipulation and input, then the palette and the jazz articulations). What is left, in order of likely value: the timed human run (it decides whether keyboard chord entry and per-part layout, 2 and 8 here, outrank the rest), MIDI export in the Export rail (9, a small parity fix), then 5 and 7. Cards are in Pandan epic SIB2-E14.
+Gaps 1 to 4 and 6 were built in that order (playback and MIDI first, then direct manipulation and input, then the palette and the jazz articulations). What is left, in order of likely value: the timed human run (it decides whether keyboard chord entry and per-part layout, 2 and 8 here, outrank the rest), then 5 and 7. Cards are in Pandan epic SIB2-E14.
 
 ## Workflow comparison: from documentation, not measured
 
@@ -63,8 +62,8 @@ Gaps 1 to 4 and 6 were built in that order (playback and MIDI first, then direct
 
 ### 5. Export
 - **MuseScore**: File > Export, choose format, tick parts, "All parts combined", Export. PDF, SVG, PNG, audio (MP3, WAV, OGG, FLAC, AAC), MP4, MIDI, MusicXML 4.0, Braille, MEI. (file-management/file-export)
-- **Ours**: Export rail (PDF or MusicXML, paper and face); `sbscore export --pdf|--musicxml|--svg|--midi`; the API serves cached exports. No audio, PNG or MEI; MIDI is CLI only (gap 9).
-- **Read**: we cover the formats a lead-sheet writer needs; the MIDI button is a small bug against our own rule.
+- **Ours**: Export rail (PDF, MusicXML, SVG or MIDI; paper and face); `sbscore export --pdf|--musicxml|--svg|--midi`; the API serves cached exports. No audio, PNG or MEI.
+- **Read**: we cover the formats a lead-sheet writer needs; MIDI is in the rail's format control as well as `export --midi`.
 
 ### Also checked
 - **Drag**: the handbook says a *range* can be moved by cut and paste or by clicking and dragging, and documents `Up/Down` and `Ctrl+Up/Down` for pitch. It does not state that a single note is dragged in pitch or time. Ours (SIB2-307) does both, as one undo step; that is not a claim to be ahead until both are tried.
@@ -94,11 +93,11 @@ Read on 2026-12-24 from the repo's README and `docs/` (github.com/ghchen99/mcp-m
 | Surface | ~100 verbs, one per UI action | 7 tools: `list_scores`, `read_score`, `create_score`, `edit_score`, `undo`, `redo`, `export_score`; `edit_score` takes our op batches |
 | Atomicity and undo | `processSequence` stops at the first failure; `undo` | a batch is atomic and one undo; stale writes are refused (`currentVersion`) |
 | Seeing the result | `render` returns an image | `export_score` PDF is the render |
-| Checking the music | `check_measures` | bar validity is flagged in the document and `show`; no dedicated tool |
-| Reading | paged `get_score` | `read_score` returns the document |
+| Checking the music | `check_measures` | `check_bars` (bars that do not fill the meter, SIB2-316), `lint_score` (authoring problems), `edit_score` `dryRun` (`invalidBars` before writing) |
+| Reading | paged `get_score` (16 bars at a time) | `read_score` with a `bars` range (`"5-8"`), as a text projection or JSON |
 | Auth | local only; auto-connect off because any local program can reach the broker | OAuth 2.1 and scoped `mcp:` tokens |
 
-**What we could take from it (none done; each would be a card if wanted).** A `check_bars` tool that returns only the flagged bars (cheap, we already compute them); paging for `read_score` on long charts; a way to get a render back as an image an agent can look at, not only a PDF.
+**What we could take from it (`check_bars` is done, SIB2-316; `read_score` paging turned out to exist already as its `bars` range, which this page first missed; the render-as-image idea is SIB2-318).** A way to get a render back as an image an agent can look at, not only a PDF.
 
 **What it does not change.** It would let an agent drive MuseScore, which does not time a person, so the timed human run below stands. For interchange checks, the headless converter used under "Measured" is simpler and needs no plugin.
 

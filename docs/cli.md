@@ -56,7 +56,7 @@ pnpm sbscore list
 | `--url <base>` / `SBSCORE_URL` | The API base URL. Defaults to `http://127.0.0.1:4321` (the `pnpm serve` default). A trailing slash is ignored. |
 | `--json` | Machine-readable JSON on stdout instead of the human text. On every verb. |
 | `--if-version N` | Optimistic concurrency on any verb that writes — see [Concurrency](#concurrency). |
-| `--bars 5-8` | On `show`: print only those bars (real addresses kept). |
+| `--bars 5-8` | On `show`: print only those bars (real addresses kept). The browser's **Copy for Claude** button quotes the selected bars as this same view, wrapped in a prompt (SIB2-301). |
 | `--dry-run` | On any verb that edits a chart: check the edit and print what it would change (and bars that would not fill the meter) without writing. The version is unchanged. |
 
 ## A whole chart from text
@@ -79,7 +79,7 @@ time: 4/4
 Chords spread evenly over a bar unless one carries `@beat`; `%` repeats the previous bar; `|:` `:|` `||` `|]`
 are repeat, double and final barlines; `[A Name]` starts a section; `//` starts a comment. A refusal names the line.
 
-`sbscore lint <id> [--strict]` (and the MCP `lint_score` tool) lists authoring problems with an address each: a bar with no chord in a chart that has them, a repeat that never closes, a missing final barline. It is advice; `check` is the one for review flags.
+`sbscore lint <id> [--strict]` (and the MCP `lint_score` tool) lists authoring problems with an address each: a bar with no chord in a chart that has them, a repeat that never closes, a missing final barline. It is advice; `check` is the one for review flags. The MCP `check_bars` tool is the cheap form of that for an agent: only the bars that do not fill the meter, by how many beats.
 
 Once a chart exists, `sbscore chord fill <id> 5-8 --pattern "Cm7 | Fm7 | Dm7b5 G7"` cycles a pattern of bars over a
 bar range in one batch (one undo takes it all back), with the same placement rules.
@@ -646,7 +646,7 @@ stdio, using the credential `sbscore auth login` stored (or `SBSCORE_TOKEN`) and
 { "mcpServers": { "sibei": { "command": "sbscore", "args": ["mcp", "--url", "https://sibei.example"] } } }
 ```
 
-Against a local `sbscore serve` it needs no credential at all. stdout is the protocol and nothing else.
+Against a local `sbscore serve` it needs no credential at all. stdout is the protocol and nothing else. Setting up ChatGPT, Claude and other clients, and what each tool does: [docs/mcp.md](mcp.md).
 
 The tools are the same on both: `list_scores`, `read_score` (the text projection, which prints the addresses a
 write accepts), `create_score`, `edit_score` (a batch at an `expectedVersion`), `undo`, `redo` and `export_score`
