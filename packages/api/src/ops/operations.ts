@@ -89,12 +89,14 @@ export interface MetaSetPayload {
   signaturePolicy?: 'every' | 'first' | 'page';
   /** Bars to a line, 1 to 8 (SIB2-174). Null or 4 restores the four-bar grid. */
   barsPerSystem?: number | null;
-  /** The chord symbology (SIB2-163): `standard`, `dash`, `words` or `real-book`. `standard` or null clears it. */
-  chordStyle?: 'standard' | 'dash' | 'words' | 'real-book' | null;
+  /** The chord symbology (SIB2-163): `standard`, `dash`, `words`, `real-book`, or a degree style, `nashville` (`1`, `♭3`, `5`) or `roman` (`I`, `ii`, `V`), which draw each root against the key. `standard` or null clears it. */
+  chordStyle?: 'standard' | 'dash' | 'words' | 'real-book' | 'nashville' | 'roman' | null;
   /** How systems are broken (ADR-0041 section 5): `lead-sheet` (the four-bar grid, the default) or `score` (by width). `lead-sheet` or null clears it. */
   layout?: 'lead-sheet' | 'score' | null;
   /** Print each part's name at the left of its staves (SIB2-286). `false` or null clears it. */
   showInstrumentNames?: boolean | null;
+  /** Draw a guitar chord diagram over each chord symbol that has one (SIB2-311). False or null clears it. */
+  chordDiagrams?: boolean | null;
   /** The tempo mark (SIB2-177): the beat and beats per minute. Null removes it. */
   tempo?: { unit: { value: number; dots?: number }; bpm: number } | null;
 }
@@ -147,6 +149,35 @@ export interface RestAddPayload {
   duration: Duration;
   /** *Recorded.* The id the applier assigned. */
   id?: Id;
+}
+
+/**
+ * Save a part view (SIB2-314), or change one with the same name: an instrument and a bars-to-a-line of its own, for
+ * printing the one chart as a part. Upsert by name. Nothing is copied, so editing the chart edits every part.
+ */
+export interface PartViewSetPayload {
+  name: string;
+  /** One of the export instruments (`concert`, `bb-trumpet`, ...). Defaults to `concert` for a new view; kept when editing. */
+  instrument?: string;
+  /** Bars to a line, 1 to 8, for this part only. Null returns it to the chart's own setting; absent keeps what it had. */
+  barsPerSystem?: number | null;
+}
+
+export interface PartViewRmPayload {
+  name: string;
+}
+
+/**
+ * Move a chord symbol or text direction by hand from where layout put it (SIB2-313). The target is its beat (`bar3.beat1`,
+ * with `object` saying which) or its id (`chord-7`, `annotation-3`). Absolute, not a step: 0, 0 puts it back.
+ */
+export interface NudgeSetPayload {
+  /** Which object a beat address means; an id names its own. Defaults to `chord`. */
+  object?: 'chord' | 'text';
+  /** Staff spaces to the right (negative: left). */
+  dx: number;
+  /** Staff spaces downward (negative: up, toward the top of the page). */
+  dy: number;
 }
 
 /**
@@ -575,12 +606,15 @@ export type Operation =
   | { type: 'chord.rm'; target: string }
   | { type: 'text.set'; target: string; payload: TextSetPayload }
   | { type: 'text.rm'; target: string }
+  | { type: 'nudge.set'; target: string; payload: NudgeSetPayload }
   | { type: 'transpose'; payload: TransposePayload }
   | { type: 'section.set'; target: string; payload: SectionSetPayload }
   | { type: 'section.rm'; target: string; payload?: SectionRmPayload }
   | { type: 'barline.set'; target: string; payload: BarlineSetPayload }
   | { type: 'ending.set'; target: string; payload: EndingSetPayload }
   | { type: 'ending.rm'; target: string; payload?: EndingRmPayload }
+  | { type: 'partview.set'; payload: PartViewSetPayload }
+  | { type: 'partview.rm'; payload: PartViewRmPayload }
   | { type: 'tuplet.set'; target: string; payload: TupletSetPayload }
   | { type: 'tuplet.rm'; target: string; payload?: TupletRmPayload }
   | { type: 'break.set'; target: string; payload?: BreakSetPayload }
@@ -632,12 +666,15 @@ export const OPERATION_TYPES: readonly OperationType[] = [
   'chord.rm',
   'text.set',
   'text.rm',
+  'nudge.set',
   'transpose',
   'section.set',
   'section.rm',
   'barline.set',
   'ending.set',
   'ending.rm',
+  'partview.set',
+  'partview.rm',
   'tuplet.set',
   'tuplet.rm',
   'break.set',

@@ -3,6 +3,7 @@ import type { PlaybackPlan } from '@sibei/music';
 import { barAtTime, frequencyOf } from '../../packages/ui/src/lib/playback.js';
 
 const plan: PlaybackPlan = {
+  channels: [],
   notes: [],
   bars: [
     { bar: 0, start: 0, duration: 2 },

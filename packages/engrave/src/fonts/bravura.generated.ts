@@ -4,7 +4,7 @@ import type { MusicFontData } from '../font.js';
  * GENERATED FILE — do not edit. Regenerate with `pnpm vendor:fonts`.
  *
  * A slice of Bravura 1.392: the metrics the engraver
- * anchors to, and the outlines of the 77 glyphs it draws.
+ * anchors to, and the outlines of the 81 glyphs it draws.
  * Bravura is SIL OFL 1.1 — see packages/engrave/NOTICE.md. Source:
  * bravura-1.392, outlines from the font's own SVG font.
  *
@@ -643,6 +643,42 @@ export const BRAVURA = {
       anchors: {},
       path:
         'M108 -248l-108 231c-1 1 -1 3 -1 5c0 6 4 10 11 11h68c4 0 8 -2 11 -6c0 0 56 -119 57 -123c2 -2 4 -3 6 -3s3 1 4 3c2 4 56 123 56 123c2 5 7 7 11 7c1 0 4 0 5 -1c5 -1 7 -6 7 -11c0 -2 0 -3 -1 -5l-106 -231s-3 -6 -10 -6c-4 0 -7 2 -10 6z',
+    },
+    brassFallLipShort: {
+      codepoint: 'U+E5D7',
+      advance: 1.172,
+      bBoxSW: [0.004, -1.38],
+      bBoxNE: [1.172, 0.168],
+      anchors: {},
+      path:
+        'M15 42h7c101 -14 271 -172 271 -366c0 -17 -7 -21 -15 -21c-9 0 -15 7 -17 19c-34 249 -202 275 -239 290c-1 1 -3 1 -4 1c-11 5 -16 7 -17 39v20c0 12 2 18 14 18z',
+    },
+    brassDoitShort: {
+      codepoint: 'U+E5D4',
+      advance: 1.272,
+      bBoxSW: [0.004, -0.132],
+      bBoxNE: [1.28, 1.412],
+      anchors: {},
+      path:
+        'M24 -33h-6c-16 0 -17 8 -17 22v16c0 31 8 34 23 40c40 15 224 41 261 289c2 12 10 19 19 19s16 -4 16 -21c0 -193 -185 -352 -296 -365z',
+    },
+    brassScoop: {
+      codepoint: 'U+E5D0',
+      advance: 1.272,
+      bBoxSW: [0.004, -1.492],
+      bBoxNE: [1.28, 0.052],
+      anchors: {},
+      path:
+        'M24 -373h-6c-16 0 -17 8 -17 22v16c0 31 8 34 23 40c40 15 224 41 261 289c2 12 10 19 19 19s16 -4 16 -21c0 -193 -185 -352 -296 -365z',
+    },
+    brassPlop: {
+      codepoint: 'U+E5E0',
+      advance: 1.172,
+      bBoxSW: [0.004, -0.06],
+      bBoxNE: [1.172, 1.488],
+      anchors: {},
+      path:
+        'M15 372h7c101 -14 271 -172 271 -366c0 -17 -7 -21 -15 -21c-9 0 -15 7 -17 19c-34 249 -202 275 -239 290c-1 1 -3 1 -4 1c-11 5 -16 7 -17 39v20c0 12 2 18 14 18z',
     },
     timeSig0: {
       codepoint: 'U+E080',

@@ -765,9 +765,10 @@ function notations(
   if (note !== null) {
     if (note.tie === 'stop' || note.tie === 'both') parts.push(elem('tied', { type: 'stop' }));
     if (note.tie === 'start' || note.tie === 'both') parts.push(elem('tied', { type: 'start' }));
-    // Staccato, accent and marcato (SIB2-179). MusicXML's marcato is the strong accent.
+    // Staccato, accent and marcato (SIB2-179), and the jazz marks (SIB2-309). MusicXML's marcato is the strong
+    // accent and its name for a fall is `falloff`.
     const marks = (note.articulations ?? []).map((mark) =>
-      mark === 'staccato' ? elem('staccato', {}) : mark === 'accent' ? elem('accent', {}) : elem('strong-accent', { type: 'up' }),
+      mark === 'marcato' ? elem('strong-accent', { type: 'up' }) : elem(mark === 'fall' ? 'falloff' : mark, {}),
     );
     if (marks.length > 0) parts.push(elem('articulations', {}, marks));
   }

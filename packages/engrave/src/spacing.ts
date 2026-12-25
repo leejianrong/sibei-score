@@ -9,6 +9,7 @@ import { writtenPitch } from '@sibei/layout';
 import { restFor } from './rests.js';
 import { ledgerPositions, staffPosition } from './staff.js';
 import { dotsWidth, noteheadFor } from './stems.js';
+import { sideMarkRoom } from './marks.js';
 import { accidentalRoom, headColumns } from './chords.js';
 import type { ChordHead } from './chords.js';
 
@@ -169,7 +170,10 @@ function cellFor(font: MusicFont, item: NoteItem | RestItem): Cell {
         ACCIDENTAL_GAP +
         (item.accidental === 'parens' ? parensWidth(font) : 0);
 
+  // A scoop or plop takes room before everything else in the cell; a fall or doit after the dots (SIB2-309).
+  const side = sideMarkRoom(font, item.articulations);
   const grace = graceLayout(font, item.graces ?? []);
+  grace.offsets = grace.offsets.map((offset) => offset + side.lead);
   if (item.tones !== undefined && item.tones.length > 0) {
     // A stacked chord (SIB2-243): the accidentals stack in columns, and heads a second apart need a notehead more.
     const heads = chordHeadsOf(item);
@@ -177,19 +181,19 @@ function cellFor(font: MusicFont, item: NoteItem | RestItem): Cell {
     const across = Math.max(...headColumns(heads.map((head) => head.position), 'up'));
     return {
       item,
-      leadIn: room + grace.width,
+      leadIn: side.lead + room + grace.width,
       graceWidth: grace.width,
       graceOffsets: grace.offsets,
-      rigid: room + grace.width + font.width(notehead) * (across + 1) + dotsWidth(font, item.duration) + MIN_GAP,
+      rigid: side.lead + room + grace.width + font.width(notehead) * (across + 1) + dotsWidth(font, item.duration) + side.tail + MIN_GAP,
       wanted,
     };
   }
   return {
     item,
-    leadIn: leadIn + grace.width,
+    leadIn: side.lead + leadIn + grace.width,
     graceWidth: grace.width,
     graceOffsets: grace.offsets,
-    rigid: leadIn + grace.width + font.width(notehead) + dotsWidth(font, item.duration) + MIN_GAP,
+    rigid: side.lead + leadIn + grace.width + font.width(notehead) + dotsWidth(font, item.duration) + side.tail + MIN_GAP,
     wanted,
   };
 }

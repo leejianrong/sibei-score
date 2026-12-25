@@ -16,6 +16,7 @@
    * one that owns the conflict recovery rule (ADR-0003): reload, never retry with the server's
    * number wearing a disguise.
    */
+  import InfoTip from './InfoTip.svelte';
   import { ARTICULATIONS, DRUMS, DYNAMICS, MAX_VERSES, formatSyllable, NOTEHEAD_KINDS, isDrumId, parsePitch } from '@sibei/model';
   import type { AccidentalDisplay, Articulation, Dots, Dynamic, Lyric, DrumId, Duration, Id, NoteValue, NoteheadKind, Spanner, TieRole } from '@sibei/model';
   import { untrack } from 'svelte';
@@ -416,22 +417,23 @@
         </div>
       </div>
 
-      <label class="pin">
+      <div class="pin-row">
+<label class="pin">
         <input
           type="checkbox"
           checked={spellingPinned}
           onchange={(event) => (spellingPinned = (event.currentTarget as HTMLInputElement).checked)}
         />
         <span class="pin-text">
-          Pin spelling
-          <em>Keeps this spelling through a transpose. Off, the destination key decides it.</em>
-        </span>
+          Pin spelling</span>
       </label>
+<InfoTip label="What this does"><p>Keeps this spelling through a transpose. Off, the destination key decides it.</p></InfoTip>
+</div>
     {/if}
 
     {#if ondynamic !== undefined}
       <div class="field">
-        <span class="field-label">Dynamic</span>
+        <span class="field-head"><span class="field-label">Dynamic</span><InfoTip label="What this does"><p>Drawn under the staff at this {selection.kind}. Applies at once (<code>dynamic set</code>).</p></InfoTip></span>
         <select
           class="pitch-input"
           aria-label="Dynamic"
@@ -447,11 +449,11 @@
             <option value={mark}>{mark}</option>
           {/each}
         </select>
-        <p class="inspector-note">Drawn under the staff at this {selection.kind}. Applies at once (<code>dynamic set</code>).</p>
       </div>
     {/if}
 
-    <label class="pin">
+    <div class="pin-row">
+<label class="pin">
       <input
         type="checkbox"
         checked={selection.fermata}
@@ -459,14 +461,14 @@
         onchange={(event) => onfermata?.((event.currentTarget as HTMLInputElement).checked)}
       />
       <span class="pin-text">
-        Fermata
-        <em>A hold sign over this {selection.kind}. Applies at once, like the slur controls.</em>
-      </span>
+        Fermata</span>
     </label>
+<InfoTip label="What this does"><p>A hold sign over this {selection.kind}. Applies at once, like the slur controls.</p></InfoTip>
+</div>
 
     {#if selection.kind === 'note'}
       <div class="field slur-field">
-        <span class="field-label">Slur</span>
+        <span class="field-head"><span class="field-label">Slur</span><InfoTip label="What this does"><p>Shift-click a second note to slur from one to the other.</p></InfoTip></span>
         {#if pendingSlur !== null}
           <p class="inspector-note">Slur this note to {pendingSlur.with}.</p>
           <SegmentedControl
@@ -479,8 +481,6 @@
           <button type="button" class="btn btn-save" disabled={saving} onclick={() => onslur?.(slurPlacement)}>
             Add slur
           </button>
-        {:else}
-          <p class="inspector-note">Shift-click a second note to slur from one to the other.</p>
         {/if}
         {#each slurs as slur (slur.id)}
           <div class="slur-row">
@@ -494,10 +494,7 @@
 
       {#if ontoneadd !== undefined && !isDrum && selection.kind === 'note'}
         <div class="field slur-field" role="group" aria-label="Chord notes">
-          <span class="field-label">Chord pitches</span>
-          <p class="inspector-note">
-            Pitches struck together share one stem and one duration. Duration and marks above are the whole chord's.
-          </p>
+          <span class="field-head"><span class="field-label">Chord pitches</span><InfoTip label="What this does"><p>Pitches struck together share one stem and one duration. Duration and marks above are the whole chord's.</p></InfoTip></span>
           {#each selection.tones as tone (tone.id)}
             <div class="slur-row" class:tone-selected={tone.id === selectedTone}>
               <span>{tone.pitch}</span>
@@ -549,8 +546,7 @@
 
         {#if chosenTone !== undefined && ontoneset !== undefined}
           <div class="field slur-field" role="group" aria-label="Chosen head">
-            <span class="field-label">Chosen head: {chosenTone.pitch}</span>
-            <p class="inspector-note">Applies at once to this one note of the chord, as the CLI's note set at its address.</p>
+            <span class="field-head"><span class="field-label">Chosen head: {chosenTone.pitch}</span><InfoTip label="What this does"><p>Applies at once to this one note of the chord, as the CLI's note set at its address.</p></InfoTip></span>
             <SegmentedControl
               label="Tie on the chosen head"
               options={TIES}
@@ -565,7 +561,8 @@
               display={(option) => (option === 'parens' ? '(♯)' : option.charAt(0).toUpperCase() + option.slice(1))}
               onselect={(chosen) => ontoneset(chosenTone.pitch, { accidental: chosen })}
             />
-            <label class="pin">
+            <div class="pin-row">
+<label class="pin">
               <input
                 type="checkbox"
                 aria-label="Spelling lock on the chosen head"
@@ -574,21 +571,17 @@
                 onchange={(event) => ontoneset(chosenTone.pitch, { spellingPinned: (event.currentTarget as HTMLInputElement).checked })}
               />
               <span class="pin-text">
-                Lock spelling
-                <em>Holds this one note's spelling through a transpose.</em>
-              </span>
+                Lock spelling</span>
             </label>
+<InfoTip label="What this does"><p>Holds this one note's spelling through a transpose.</p></InfoTip>
+</div>
           </div>
         {/if}
       {/if}
 
       {#if onmove !== undefined && moveTargets.length > 0 && !isDrum && selection.kind === 'note'}
         <div class="field slur-field" role="group" aria-label="Staff of this note">
-          <span class="field-label">Staff</span>
-          <p class="inspector-note">
-            {chosenTone === undefined ? 'Re-homes this note' : `Re-homes the chosen head ${chosenTone.pitch} alone`} on another staff, same time and length. A
-            chord that is only partly moved splits.
-          </p>
+          <span class="field-head"><span class="field-label">Staff</span><InfoTip label="What this does"><p>{chosenTone === undefined ? 'Re-homes this note' : `Re-homes the chosen head ${chosenTone.pitch} alone`} on another staff, same time and length. A chord that is only partly moved splits.</p></InfoTip></span>
           {#if moveTargets.length > 1}
             <select class="pitch-input" aria-label="Destination staff" value={moveTo} onchange={(event) => (moveToPick = (event.currentTarget as HTMLSelectElement).value)}>
               {#each moveTargets as target (target.to)}
@@ -604,7 +597,7 @@
 
       {#if ongraceadd !== undefined}
         <div class="field slur-field" role="group" aria-label="Grace notes">
-          <span class="field-label">Grace notes</span>
+          <span class="field-head"><span class="field-label">Grace notes</span><InfoTip label="What this does"><p>Played just before this note and takes no time. Applies at once (<code>grace add</code>).</p></InfoTip></span>
           {#each selection.graces as grace (grace.id)}
             <div class="slur-row">
               <span>{grace.pitch} · {grace.value}{grace.slashed ? ' · slashed' : ''}</span>
@@ -643,20 +636,17 @@
             Add grace note
           </button>
           {#if graceError !== null}<p class="inspector-note" role="alert">{graceError}</p>{/if}
-          <p class="inspector-note">Played just before this note and takes no time. Applies at once (<code>grace add</code>).</p>
         </div>
       {/if}
 
       <div class="field slur-field">
-        <span class="field-label">Ottava</span>
+        <span class="field-head"><span class="field-label">Ottava</span><InfoTip label="What this does"><p>Shift-click a second note to put an 8va or 8vb line over the run.</p></InfoTip></span>
         {#if pendingSlur !== null}
           <p class="inspector-note">Put an 8va or 8vb line over the notes from this one to {pendingSlur.with}.</p>
           <div class="slur-row">
             <button type="button" class="btn btn-save" disabled={saving} onclick={() => onottava?.('up')}>8va</button>
             <button type="button" class="btn btn-save" disabled={saving} onclick={() => onottava?.('down')}>8vb</button>
           </div>
-        {:else}
-          <p class="inspector-note">Shift-click a second note to put an 8va or 8vb line over the run.</p>
         {/if}
         {#each ottavas as line (line.id)}
           <div class="slur-row">
@@ -670,15 +660,13 @@
 
       {#if onhairpin !== undefined}
         <div class="field slur-field">
-          <span class="field-label">Hairpin</span>
+          <span class="field-head"><span class="field-label">Hairpin</span><InfoTip label="What this does"><p>Shift-click a second note to put a crescendo or diminuendo wedge under the run.</p></InfoTip></span>
           {#if pendingSlur !== null}
             <p class="inspector-note">Put a crescendo or diminuendo wedge under the notes from this one to {pendingSlur.with}.</p>
             <div class="slur-row">
               <button type="button" class="btn btn-save" disabled={saving} onclick={() => onhairpin?.('crescendo')}>Crescendo</button>
               <button type="button" class="btn btn-save" disabled={saving} onclick={() => onhairpin?.('diminuendo')}>Diminuendo</button>
             </div>
-          {:else}
-            <p class="inspector-note">Shift-click a second note to put a crescendo or diminuendo wedge under the run.</p>
           {/if}
           {#each hairpins as line (line.id)}
             <div class="slur-row">
@@ -693,7 +681,7 @@
 
       {#if onlyric !== undefined}
         <div class="field slur-field">
-          <span class="field-label">Lyric</span>
+          <span class="field-head"><span class="field-label">Lyric</span><InfoTip label="What this does"><p>A trailing hyphen (<code>hel-</code>) continues the word, a leading one (<code>-lo</code>) ends it. Applies at once (<code>lyric set</code>).</p></InfoTip></span>
           <div class="slur-row">
             <select
               class="pitch-input"
@@ -713,14 +701,17 @@
               oninput={(event) => (lyricDraft = (event.currentTarget as HTMLInputElement).value)}
             />
           </div>
-          <label class="pin">
+          <div class="pin-row">
+<label class="pin">
             <input
               type="checkbox"
               checked={lyricExtends}
               onchange={(event) => (lyricExtend = (event.currentTarget as HTMLInputElement).checked)}
             />
-            <span class="pin-text">Extender line<em>Holds the syllable over the notes that follow, up to the verse's next syllable.</em></span>
+            <span class="pin-text">Extender line</span>
           </label>
+<InfoTip label="What this does"><p>Holds the syllable over the notes that follow, up to the verse's next syllable.</p></InfoTip>
+</div>
           <div class="slur-row">
             <button
               type="button"
@@ -734,13 +725,12 @@
               <button type="button" class="btn btn-cancel" disabled={saving} onclick={() => onrmlyric?.(lyricVerse)}>Remove</button>
             {/if}
           </div>
-          <p class="inspector-note">A trailing hyphen (<code>hel-</code>) continues the word, a leading one (<code>-lo</code>) ends it. Applies at once (<code>lyric set</code>).</p>
         </div>
       {/if}
 
       {#if onlyrics !== undefined && lyricBars !== null}
         <div class="field slur-field">
-          <span class="field-label">Verse over bars</span>
+          <span class="field-head"><span class="field-label">Verse over bars</span><InfoTip label="What this does"><p>Spreads the text over the notes of these bars (rests and tied notes are skipped) and replaces that verse there (<code>lyrics set</code>).</p></InfoTip></span>
           <div class="slur-row">
             <input
               class="pitch-input"
@@ -790,9 +780,6 @@
           >
             Set verse
           </button>
-          <p class="inspector-note">
-            Spreads the text over the notes of these bars (rests and tied notes are skipped) and replaces that verse there (<code>lyrics set</code>).
-          </p>
         </div>
       {/if}
     {/if}
@@ -819,7 +806,7 @@
             {/each}
           </select>
           <label class="tuplet-count">
-            <span class="field-label">Items</span>
+            <span class="field-head"><span class="field-label">Items</span><InfoTip label="What this does"><p>Brackets this item and the next ones as one tuplet; later items close up to follow.</p></InfoTip></span>
             <input
               type="number"
               min="1"
@@ -837,9 +824,6 @@
           >
             Bracket from here
           </button>
-          <p class="inspector-note">
-            Brackets this item and the next ones as one tuplet; later items close up to follow.
-          </p>
         {/if}
       </div>
     {/if}
@@ -892,6 +876,12 @@
     flex-direction: column;
     gap: 6px;
   }
+  .field-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
   .field-label {
     font-size: 10.5px;
     letter-spacing: 0.08em;
@@ -928,6 +918,7 @@
   }
   .dots {
     display: flex;
+    flex-wrap: wrap;
     gap: 4px;
   }
   .dots button {
@@ -1025,6 +1016,15 @@
 
   /* The spelling pin (V6e, ADR-0017). A checkbox rather than a segmented control: it is a plain
      on/off, and the caption carries the meaning the two states cannot. */
+  .pin-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 9px;
+  }
+  .pin-row > .pin {
+    flex: 1;
+  }
   .pin {
     display: flex;
     align-items: flex-start;
@@ -1043,14 +1043,6 @@
     font-size: 12.5px;
     color: var(--ink);
     line-height: 1.4;
-  }
-  .pin-text em {
-    display: block;
-    font-style: normal;
-    font-size: 11px;
-    color: var(--ink-faint);
-    margin-top: 2px;
-    line-height: 1.5;
   }
 
   .tuplet-ratio,

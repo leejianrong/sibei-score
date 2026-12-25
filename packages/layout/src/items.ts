@@ -11,6 +11,7 @@ import type {
   Id,
   KeySignature,
   NavKind,
+  Nudge,
   Dynamic,
   HairpinShape,
   Lyric,
@@ -187,6 +188,8 @@ export interface ChordSymbolItem {
   flagged: boolean;
   /** See `NoteItem.x`. */
   x?: number;
+  /** Moved by hand, in staff spaces (SIB2-313); the engraver and the hit-test both add it. */
+  nudge?: Nudge;
 }
 
 export interface AnnotationItem {
@@ -199,6 +202,8 @@ export interface AnnotationItem {
   flagged: boolean;
   /** See `NoteItem.x`. */
   x?: number;
+  /** Moved by hand, in staff spaces (SIB2-313). */
+  nudge?: Nudge;
   /** A dashed line begins after this text (SIB2-170); `endsHere` when it closes in this same bar. */
   line?: { endsHere: boolean };
 }

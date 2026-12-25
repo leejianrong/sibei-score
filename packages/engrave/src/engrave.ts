@@ -12,7 +12,9 @@ import type {
   NoteItem,
   RestItem,
 } from '@sibei/layout';
-import { ARTICULATION_BAND, LAYOUT_BAR_ITEM_KINDS, NAV_BAND, writtenPitch } from '@sibei/layout';
+import { ARTICULATION_BAND, DIAGRAM_GAP, LAYOUT_BAR_ITEM_KINDS, NAV_BAND, stackedMarks, writtenPitch } from '@sibei/layout';
+import { guitarVoicing, parseChord } from '@sibei/music';
+import { chordDiagram, diagramWidth } from './diagram.js';
 import type { AccidentalDisplay, Alter, Clef, Dynamic, Id, Lyric, TimeSignature } from '@sibei/model';
 import { TICKS_PER_WHOLE, beatTicks, durationTicks, headOf } from '@sibei/model';
 import { furnitureText } from './furniture.js';
@@ -56,13 +58,14 @@ import {
   stem,
   stemDirection,
   stemElement,
+  dotsWidth,
 } from './stems.js';
 import type { SvgElement } from './svg.js';
 import { el, serialise } from './svg.js';
 import type { TieEnd } from './ties.js';
 import { tie } from './ties.js';
 import { slur } from './slurs.js';
-import { articulations, fermata, fermataBelow } from './marks.js';
+import { articulations, fermata, fermataBelow, sideMarks } from './marks.js';
 import { graceInk } from './graces.js';
 import type { ChordStyle } from './text.js';
 import {
@@ -124,6 +127,8 @@ export interface EngraveOptions {
    * surface used before. Bar numbers and rehearsal marks stay serif — they are not recognition targets.
    */
   textFont: string;
+  /** Draw a guitar chord diagram over each chord that has one (SIB2-311). Filled in from the score's own setting. */
+  chordDiagrams: boolean;
 }
 
 /**
@@ -142,6 +147,7 @@ const DEFAULT_OPTIONS: EngraveOptions = {
   endingFontSize: 11,
   chordStyle: CANONICAL_CHORD_STYLE,
   textFont: DEFAULT_TEXT_FONT,
+  chordDiagrams: false,
 };
 
 export interface EngravedPage {
@@ -164,7 +170,12 @@ export function engravePage(
 ): EngravedPage {
   const opts = { ...DEFAULT_OPTIONS, ...options };
   // The score's own chord symbology (SIB2-163) unless a caller named a style outright (the OMR corpus does).
-  if (options.chordStyle === undefined) opts.chordStyle = chordStyleForPreset(result.chordStyle);
+  if (options.chordStyle === undefined) {
+    const named = chordStyleForPreset(result.chordStyle);
+    // A degree style (SIB2-310) draws each root against the score's key; the key is the layout's, so a transposed part follows it.
+    opts.chordStyle = named.degrees === undefined ? named : { ...named, tonic: { step: result.key.tonic, alter: result.key.alter } };
+  }
+  opts.chordDiagrams = options.chordDiagrams ?? result.chordDiagrams === true;
   const page = result.pages[pageIndex];
   if (page === undefined) throw new Error(`no such page: ${pageIndex}`);
 
@@ -277,6 +288,8 @@ interface Bands {
   markTop: number;
   /** Where every chord symbol in this system puts its baseline. */
   chordBaseline: number;
+  /** The foot of the guitar chord diagrams' band, when this system has diagrams (SIB2-311). */
+  diagramBottom?: number;
 }
 
 export function engraveSystem(
@@ -300,6 +313,7 @@ export function engraveSystem(
     top,
     markTop: top + (system.bars.some((bar) => bar.items.some((item) => item.kind === 'nav')) ? NAV_BAND : 0),
     chordBaseline: system.staveY - system.chordBaselineOffset,
+    ...(system.diagramOffset === undefined ? {} : { diagramBottom: system.staveY - system.diagramOffset - DIAGRAM_GAP }),
   };
 
   // Review shading is a wash behind everything, so it is gathered first and emitted before a
@@ -432,6 +446,7 @@ function engraveStavedSystem(
     top,
     markTop: top + (system.bars.some((bar) => bar.items.some((item) => item.kind === 'nav')) ? NAV_BAND : 0),
     chordBaseline: system.staveY - system.chordBaselineOffset,
+    ...(system.diagramOffset === undefined ? {} : { diagramBottom: system.staveY - system.diagramOffset - DIAGRAM_GAP }),
   };
   // A barline reaches from the top line of the first staff to the bottom line of the last, except at a one-line
   // percussion staff, where it runs a space either side of the line instead of the five-line staff's whole height.
@@ -750,6 +765,8 @@ function engraveBar(
     text: string;
     plain: boolean;
     flagged: boolean;
+    /** Moved by hand from where it was placed, in staff spaces (SIB2-313). */
+    nudge?: { dx: number; dy: number };
     /** A text direction's dashed line, drawn after the text (SIB2-170). */
     line?: { endsHere: boolean };
   }[] = [];
@@ -891,6 +908,7 @@ function engraveBar(
           text: item.text,
           plain: false,
           flagged: item.flagged,
+          ...(item.nudge === undefined ? {} : { nudge: item.nudge }),
         });
         break;
 
@@ -903,6 +921,7 @@ function engraveBar(
           text: item.text,
           plain: true,
           flagged: item.flagged,
+          ...(item.nudge === undefined ? {} : { nudge: item.nudge }),
           ...(item.line === undefined ? {} : { line: item.line }),
         });
         break;
@@ -1013,15 +1032,24 @@ function engraveBar(
       ink.push(...graceInk(font, entry.item.graces, entry.graceXs, entry.item.ottava, staveY));
     }
     if (entry.item.kind === 'note' && entry.item.articulations !== undefined && entry.item.articulations.length > 0) {
+      const anchor = {
+        x: note.x,
+        width: font.width(note.glyph),
+        // The head marks sit on is the chord's far end from the stem: its lowest for an up stem, its highest for a down.
+        y: positionY(markedPosition(note), staveY),
+        staveY,
+        stem: note.stem?.direction ?? forced ?? stemDirection(note.position),
+        marks: entry.item.articulations,
+      } as const;
+      // The jazz marks sit past the cell's leftmost ink and the rightmost head and dots, where spacing reserved room.
+      const headWidth = font.width(note.glyph);
+      const rightHead = Math.max(note.x, ...(note.chord?.heads ?? []).map((head) => head.x));
       ink.push(
-        ...articulations(font, {
-          x: note.x,
-          width: font.width(note.glyph),
-          // The head marks sit on is the chord's far end from the stem: its lowest for an up stem, its highest for a down.
-          y: positionY(markedPosition(note), staveY),
-          staveY,
-          stem: note.stem?.direction ?? forced ?? stemDirection(note.position),
-          marks: entry.item.articulations,
+        ...articulations(font, anchor),
+        ...sideMarks(font, entry.item.articulations, {
+          leadX: entry.leftEdge,
+          tailX: rightHead + headWidth + dotsWidth(font, entry.item.duration),
+          y: anchor.y,
         }),
       );
     }
@@ -1032,7 +1060,7 @@ function engraveBar(
       const under = mode.lowFermatas === true && entry.item.kind === 'note' && (mode.stems === 'down' || note.position > 8);
       if (under) {
         const headBottom = positionY(note.position, staveY) + units(0.5);
-        const marks = (entry.item.kind === 'note' ? (entry.item.articulations?.length ?? 0) : 0) * ARTICULATION_BAND;
+        const marks = (entry.item.kind === 'note' ? stackedMarks(entry.item) : 0) * ARTICULATION_BAND;
         ink.push(
           fermataBelow(font, {
             x: note.x,
@@ -1053,7 +1081,7 @@ function engraveBar(
               ? null
               : (up && note.stem !== null ? Math.min(headTop, note.stem.endY) : headTop) -
                 // Marks over a down-stemmed head push the fermata up past them (SIB2-179).
-                (up ? 0 : (entry.item.articulations?.length ?? 0) * ARTICULATION_BAND),
+                (up ? 0 : (entry.item.kind === 'note' ? stackedMarks(entry.item) : 0) * ARTICULATION_BAND),
         }),
       );
     }
@@ -1086,25 +1114,32 @@ function engraveBar(
   // A chord sits at its beat, not just at the nearest note: when no item starts on its onset it is
   // interpolated across the anchor's span, so two chords over one half note or a whole rest read as
   // two (SIB2-165). Symbols that still touch are pushed right, never left over their own beat.
-  const chordXs = chordPositions(chords, placed, bar, options.chordFontSize, options.chordStyle, mode.aligned);
+  const chordXs = chordPositions(chords, placed, bar, options.chordFontSize, options.chordStyle, mode.aligned, options.chordDiagrams);
   for (const [index, chord] of chords.entries()) {
-    const x = chordXs[index] ?? bar.x + bar.prefixWidth + units(1);
+    // A hand nudge (SIB2-313) moves the symbol and its wash after the spacing is done, so it never re-pushes a neighbour.
+    const x = (chordXs[index] ?? bar.x + bar.prefixWidth + units(1)) + units(chord.nudge?.dx ?? 0);
+    const y = bands.chordBaseline + units(chord.nudge?.dy ?? 0);
     // A flagged chord symbol or annotation gets a wash behind it (ADR-0019). Its box is
     // estimated from the character count, never measured (ADR-0015).
     if (chord.flagged) {
-      shading.push(flaggedChordShade(x, chord.text.length, bands.chordBaseline, options.chordFontSize));
+      shading.push(flaggedChordShade(x, chord.text.length, y, options.chordFontSize));
     }
     before.push(
       chordSymbol({
         text: chord.text,
         x,
-        y: bands.chordBaseline,
+        y,
         size: options.chordFontSize,
         plain: chord.plain,
         style: options.chordStyle,
         family: options.textFont,
       }),
     );
+    if (options.chordDiagrams && bands.diagramBottom !== undefined && !chord.plain) {
+      const parsed = parseChord(chord.text);
+      const voicing = parsed?.kind === 'chord' ? guitarVoicing(parsed.structure) : null;
+      if (voicing !== null) before.push(chordDiagram(voicing, x, bands.diagramBottom));
+    }
   }
 
   // Dashed continuation lines after text directions (SIB2-170), above the chord row, so it never strikes through a chord: from the end of the text
@@ -1168,6 +1203,7 @@ function chordPositions(
   size: number,
   style: ChordStyle,
   aligned = false,
+  diagrams = false,
 ): number[] {
   const fallback = bar.x + bar.prefixWidth + units(1);
   const right = bar.x + bar.width - units(1);
@@ -1191,8 +1227,15 @@ function chordPositions(
   // Push apart in onset order; the array is returned in the original order. The width is of what is
   // drawn (`EbΔ7(♯11)`, not `Ebmaj7#11`), because a raised extension adds glyphs the source text lacks
   // (SIB2-153: `A7b9` drew six glyphs against four estimated and touched the next chord).
-  const widthOf = (chord: { text: string; plain: boolean }): number =>
+  const textWidth = (chord: { text: string; plain: boolean }): number =>
     size * CHORD_ADVANCE_EM * (chord.plain ? chord.text.length : chordGlyphText(chord.text, style).length);
+  // With diagrams on a chord is as wide as the wider of its symbol and its diagram, so two diagrams never overlap (SIB2-311).
+  const widthOf = (chord: { text: string; plain: boolean }): number => {
+    if (!diagrams || chord.plain) return textWidth(chord);
+    const parsed = parseChord(chord.text);
+    const voicing = parsed?.kind === 'chord' ? guitarVoicing(parsed.structure) : null;
+    return voicing === null ? textWidth(chord) : Math.max(textWidth(chord), diagramWidth(voicing));
+  };
   const gap = size * CHORD_GAP_EM;
   const order = chords.map((_, i) => i).sort((a, b) => (chords[a]?.onset ?? 0) - (chords[b]?.onset ?? 0));
   let edge = Number.NEGATIVE_INFINITY;

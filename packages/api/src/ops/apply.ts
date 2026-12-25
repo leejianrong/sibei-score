@@ -14,6 +14,8 @@ import {
   HAIRPIN_SHAPES,
   NAV_SIGNS,
   MAX_BARS_PER_SYSTEM,
+  MAX_PART_VIEWS,
+  MAX_PART_VIEW_NAME,
   MIN_BARS_PER_SYSTEM,
   SCORE_LAYOUT_KINDS,
   SIGNATURE_POLICIES,
@@ -22,6 +24,7 @@ import {
   orderedItems,
   MAX_FOOTER_LENGTH,
   SCHEMA_VERSION,
+  NUDGE_LIMIT,
   makeBar,
   makeAnnotation,
   makeChord,
@@ -66,6 +69,7 @@ import {
   formatPitch,
 } from '@sibei/model';
 import type {
+  PartView,
   Position,
   Resolved,
   StackedNote,
@@ -101,7 +105,7 @@ import type {
   TimeSignature,
   Tuplet,
 } from '@sibei/model';
-import { parseChord, transposeChordText } from '@sibei/music';
+import { PART_INSTRUMENTS, parseChord, transposeChordText } from '@sibei/music';
 import { removeLyric, setLyric, setLyrics } from './lyric-ops.js';
 import { OperationError } from './errors.js';
 import { addPart, addStaff, addVoice, plannedSetup, removePart, removeStaff, removeVoice, setClef, setInstrument, setPage, withSetup } from './structure-ops.js';
@@ -111,6 +115,9 @@ import { isControlOperation } from './operations.js';
 import type {
   ChordSetPayload,
   TextSetPayload,
+  PartViewSetPayload,
+  PartViewRmPayload,
+  NudgeSetPayload,
   TupletSetPayload,
   MetaSetPayload,
   NoteAddPayload,
@@ -232,6 +239,12 @@ function dispatch(score: Score | null, operation: Operation): Applied {
       return setText(score, operation.target, operation.payload);
     case 'text.rm':
       return removeText(score, operation.target);
+    case 'partview.set':
+      return setPartView(score, operation.payload);
+    case 'partview.rm':
+      return removePartView(score, operation.payload);
+    case 'nudge.set':
+      return setNudge(score, operation.target, operation.payload);
     case 'transpose':
       return transpose(score, operation.payload);
     case 'section.set':
@@ -424,6 +437,7 @@ function setMeta(score: Score, payload: MetaSetPayload): Applied {
   const tempo = nextTempo(score, payload);
   const layout = nextLayout(score, payload);
   const showNames = nextShowNames(score, payload);
+  const diagrams = nextChordDiagrams(score, payload);
   const {
     footer: _footer,
     subtitle: _subtitle,
@@ -434,6 +448,7 @@ function setMeta(score: Score, payload: MetaSetPayload): Applied {
     tempo: _tempo,
     layout: _layout,
     showInstrumentNames: _names,
+    chordDiagrams: _diagrams,
     ...rest
   } = score.meta;
   const next: Score = {
@@ -454,6 +469,7 @@ function setMeta(score: Score, payload: MetaSetPayload): Applied {
       ...(tempo === undefined ? {} : { tempo }),
       ...(layout === undefined ? {} : { layout }),
       ...(showNames === undefined ? {} : { showInstrumentNames: showNames }),
+      ...(diagrams === undefined ? {} : { chordDiagrams: diagrams }),
     },
   };
 
@@ -503,6 +519,81 @@ function nextShowNames(score: Score, payload: MetaSetPayload): true | undefined 
   if (asked === null || asked === false) return undefined;
   if (asked !== true) {
     throw new OperationError({ kind: 'validation', detail: `showInstrumentNames is true or false, not ${JSON.stringify(asked)}` });
+  }
+  return true;
+}
+
+/** The part views as the op names them: trimmed, bounded, and never two of one name. */
+function viewName(raw: unknown): string {
+  if (typeof raw !== 'string' || raw.trim() === '') {
+    throw new OperationError({ kind: 'validation', detail: 'a part view needs a name, as in "Alto sax"' });
+  }
+  const name = raw.trim().replace(/\s+/g, ' ');
+  // eslint-disable-next-line no-control-regex
+  if (name.length > MAX_PART_VIEW_NAME || /[\u0000-\u001f]/.test(name)) {
+    throw new OperationError({ kind: 'validation', detail: `a part view's name is at most ${MAX_PART_VIEW_NAME} characters with no control characters` });
+  }
+  return name;
+}
+
+/** `partview.set` (SIB2-314): an upsert by name; the instrument and the bars to a line keep what they had unless named. */
+function setPartView(score: Score, payload: PartViewSetPayload): Applied {
+  const name = viewName(payload.name);
+  const views = score.meta.partViews ?? [];
+  const existing = views.find((view) => view.name === name);
+  const instrument = payload.instrument ?? existing?.instrument ?? 'concert';
+  if (!(PART_INSTRUMENTS as readonly string[]).includes(instrument)) {
+    throw new OperationError({ kind: 'validation', detail: `instrument must be ${PART_INSTRUMENTS.join(', ')}, not ${JSON.stringify(instrument)}` });
+  }
+  let barsPerSystem = existing?.barsPerSystem;
+  if (payload.barsPerSystem === null) barsPerSystem = undefined;
+  else if (payload.barsPerSystem !== undefined) {
+    const asked = payload.barsPerSystem;
+    if (!Number.isInteger(asked) || asked < MIN_BARS_PER_SYSTEM || asked > MAX_BARS_PER_SYSTEM) {
+      throw new OperationError({
+        kind: 'validation',
+        detail: `barsPerSystem must be a whole number from ${MIN_BARS_PER_SYSTEM} to ${MAX_BARS_PER_SYSTEM}, not ${JSON.stringify(asked)}`,
+      });
+    }
+    barsPerSystem = asked;
+  }
+  if (existing === undefined && views.length >= MAX_PART_VIEWS) {
+    throw new OperationError({ kind: 'validation', detail: `a chart has at most ${MAX_PART_VIEWS} part views; remove one with partview rm first` });
+  }
+  const next: PartView = { name, instrument, ...(barsPerSystem === undefined ? {} : { barsPerSystem }) };
+  const partViews = existing === undefined ? [...views, next] : views.map((view) => (view.name === name ? next : view));
+  return {
+    score: { ...score, meta: { ...score.meta, partViews } },
+    operation: { type: 'partview.set', payload: { name, instrument, ...(payload.barsPerSystem === undefined ? {} : { barsPerSystem: payload.barsPerSystem }) } },
+    changed: [],
+  };
+}
+
+function removePartView(score: Score, payload: PartViewRmPayload): Applied {
+  const name = viewName(payload.name);
+  const views = score.meta.partViews ?? [];
+  if (!views.some((view) => view.name === name)) {
+    throw new OperationError({
+      kind: 'validation',
+      detail: `there is no part view named ${JSON.stringify(name)}${views.length === 0 ? '' : `; the chart has ${views.map((v) => JSON.stringify(v.name)).join(', ')}`}`,
+    });
+  }
+  const { partViews: _gone, ...rest } = score.meta;
+  const remaining = views.filter((view) => view.name !== name);
+  return {
+    score: { ...score, meta: remaining.length === 0 ? rest : { ...rest, partViews: remaining } },
+    operation: { type: 'partview.rm', payload: { name } },
+    changed: [],
+  };
+}
+
+/** Whether guitar chord diagrams print (SIB2-311): untouched unless named; false or null is stored as absent. */
+function nextChordDiagrams(score: Score, payload: MetaSetPayload): true | undefined {
+  const asked = payload.chordDiagrams;
+  if (asked === undefined) return score.meta.chordDiagrams === true ? true : undefined;
+  if (asked === null || asked === false) return undefined;
+  if (asked !== true) {
+    throw new OperationError({ kind: 'validation', detail: `chordDiagrams is true or false, not ${JSON.stringify(asked)}` });
   }
   return true;
 }
@@ -994,7 +1085,11 @@ function setChord(score: Score, target: string, payload: ChordSetPayload): Appli
   // An upsert keeps the pin it does not touch: re-typing the text without `--spell` leaves an
   // existing pin as it was, and `--spell` sets it either way (ADR-0017).
   const spellingPinned = payload.spellingPinned ?? existing?.spellingPinned ?? false;
-  const chord = makeChord({ id, onset: position.onset, text, spellingPinned, review: chordReview(text) });
+  // A re-typed chord keeps where it was nudged to (SIB2-313).
+  const chord = {
+    ...makeChord({ id, onset: position.onset, text, spellingPinned, review: chordReview(text) }),
+    ...(existing?.nudge === undefined ? {} : { nudge: existing.nudge }),
+  };
 
   return {
     score: mapBar(score, position.bar.id, (bar) => ({
@@ -1043,6 +1138,7 @@ function setText(score: Score, target: string, payload: TextSetPayload): Applied
   const lineEndBarId = nextLineEnd(score, position.bar, existing, payload);
   const annotation = {
     ...makeAnnotation({ id, onset: position.onset, text }),
+    ...(existing?.nudge === undefined ? {} : { nudge: existing.nudge }),
     ...(lineEndBarId === undefined ? {} : { lineEndBarId }),
   };
   return {
@@ -1080,6 +1176,64 @@ function nextLineEnd(
 }
 
 /** Remove a direction by its id (`annotation-3`, which `show` prints) or by the beat it sits on. */
+/**
+ * `nudge.set` (SIB2-313): record a hand offset on a chord symbol or text direction. Absolute and rounded to a
+ * hundredth of a staff space, bounded by `NUDGE_LIMIT`; 0, 0 removes it, so the stored document has no field for an
+ * object that was never moved (ADR-0028). Only the offset changes: id, text, flags and pins are untouched.
+ */
+function setNudge(score: Score, target: string, payload: NudgeSetPayload): Applied {
+  const dx = nudgeAmount(payload.dx, 'dx');
+  const dy = nudgeAmount(payload.dy, 'dy');
+  const address = parseAddress(target);
+  const wantsText = payload.object === 'text' || (address.form === 'id' && address.id.startsWith('annotation-'));
+  if (payload.object !== undefined && payload.object !== 'chord' && payload.object !== 'text') {
+    throw new OperationError({ kind: 'validation', detail: `object must be chord or text, not ${JSON.stringify(payload.object)}` });
+  }
+
+  let found: { bar: BarView; object: Chord | Annotation } | null = null;
+  if (address.form === 'id') {
+    for (const bar of barViews(score)) {
+      const object = (wantsText ? bar.annotations : bar.chords).find((candidate) => candidate.id === address.id);
+      if (object !== undefined) found = { bar, object };
+    }
+  } else if (address.form === 'beat') {
+    const position = resolvePosition(score, address, 'harmony');
+    const object = (wantsText ? position.bar.annotations : position.bar.chords).find((candidate) => candidate.onset === position.onset);
+    if (object !== undefined) found = { bar: position.bar, object };
+  }
+  if (found === null) {
+    throw new OperationError({
+      kind: 'validation',
+      detail: `there is no ${wantsText ? 'text direction' : 'chord symbol'} at ${target} to move; name one by its id or its bar and beat, as in bar4.beat1${wantsText ? '' : ' (add "object": "text" for a text direction)'}`,
+    });
+  }
+  const { bar: owner, object } = found;
+  const moved = dx === 0 && dy === 0 ? undefined : { dx, dy };
+  const withNudge = <T extends Chord | Annotation>(item: T): T => {
+    const { nudge: _previous, ...rest } = item;
+    return (moved === undefined ? rest : { ...rest, nudge: moved }) as T;
+  };
+  return {
+    score: mapBar(score, owner.id, (bar) =>
+      wantsText
+        ? { ...bar, annotations: bar.annotations.map((item) => (item.id === object.id ? withNudge(item) : item)) }
+        : { ...bar, chords: bar.chords.map((item) => (item.id === object.id ? withNudge(item) : item)) },
+    ),
+    operation: { type: 'nudge.set', target, payload: { ...payload, dx, dy, object: wantsText ? 'text' : 'chord' } },
+    changed: [object.id],
+  };
+}
+
+function nudgeAmount(value: unknown, name: string): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    throw new OperationError({ kind: 'validation', detail: `${name} must be a number of staff spaces, as in 1.5 or -2` });
+  }
+  if (Math.abs(value) > NUDGE_LIMIT) {
+    throw new OperationError({ kind: 'validation', detail: `${name} must be within ${NUDGE_LIMIT} staff spaces either way, not ${value}` });
+  }
+  return Math.round(value * 100) / 100 + 0;
+}
+
 function removeText(score: Score, target: string): Applied {
   const address = parseAddress(target);
   let found: { bar: BarView; annotation: Annotation } | null = null;

@@ -28,3 +28,7 @@ export * from './slur-edits.js';
 export * from './staff-edits.js';
 export * from './structure-edits.js';
 export * from './announce.js';
+export * from './commands.js';
+export * from './palette-host.js';
+export * from './reveal.js';
+export * from './drag.js';

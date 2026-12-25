@@ -773,6 +773,12 @@ async function exportScore(
   const written = parseExportWritten(query.get('written'));
   if (written === null) return send(response, unsupported('written', query.get('written'), ['yes', 'no']));
 
+  // A saved part view (SIB2-314) carries its own instrument, so naming both is ambiguous rather than something to guess.
+  const view = query.get('view');
+  if (view !== null && view !== '' && instrument !== 'concert') {
+    return send(response, problem(422, 'unsupported-view', 'a part view has its own instrument, so name either view or instrument, not both', { detail: { kind: 'unsupported-view', requested: view, supported: [] } }));
+  }
+
   const outcome = await context.exporter.export(context.owner, scoreId, {
     format,
     instrument,
@@ -783,8 +789,12 @@ async function exportScore(
     barNumbers,
     blankStaves,
     written,
+    ...(view === null || view === '' ? {} : { view }),
   });
   if (!outcome.ok) {
+    if (outcome.reason === 'no-such-part-view') {
+      return send(response, unsupported('view', view, outcome.views.length === 0 ? ['(this chart has no saved part views)'] : outcome.views));
+    }
     if (outcome.reason === 'no-such-page') {
       return send(
         response,

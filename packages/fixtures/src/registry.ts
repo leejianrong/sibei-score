@@ -5,7 +5,7 @@ import { denseSpacingChart } from './dense-spacing-chart.js';
 import { graceNotesChart } from './grace-notes-chart.js';
 import { pianoChordsChart, stackedChordsChart } from './stacked-chords-charts.js';
 import { aabaChart } from './aaba-chart.js';
-import { articulationsChart } from './articulations-chart.js';
+import { articulationsChart, jazzArticulationsChart } from './articulations-chart.js';
 import { longFormChart } from './long-form-chart.js';
 import { fullBandChart, grandStaffChart, leadBassChart, twoVoiceChart } from './multi-staff-charts.js';
 import { clefsAndKeysChart, voiceCollisionsChart } from './staff-engraving-charts.js';
@@ -59,6 +59,7 @@ export const FIXTURE_REGISTRY: Record<string, () => Score> = {
   slurs: slurChart,
   marks: marksChart,
   articulations: articulationsChart,
+  'jazz-articulations': jazzArticulationsChart,
   'grace-notes': graceNotesChart,
   'stacked-chords': stackedChordsChart,
   'piano-chords': pianoChordsChart,

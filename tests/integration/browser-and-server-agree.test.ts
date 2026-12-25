@@ -1,5 +1,5 @@
 import { MUSIC_FONT_NAMES } from '@sibei/engrave';
-import { lyricsChart, lyricsStavesChart, dynamicsChart, dynamicsStavesChart, navigationChart, clefChangeChart, fermatasStavesChart, ottavaStavesChart, drumChart, aabaChart, articulationsChart, everyGlyphChart, fullBandChart, instrumentNamesChart, pageSetupChart, clefsAndKeysChart, staffFurnitureChart, grandStaffChart, leadBassChart, twoVoiceChart, voiceCollisionsChart, invalidBarChart, longFormChart, nastyChart, marksChart, graceNotesChart, pianoChordsChart, stackedChordsChart, reviewChart, slurChart, titleBlockChart, untitledChart } from '@sibei/fixtures';
+import { lyricsChart, lyricsStavesChart, dynamicsChart, dynamicsStavesChart, navigationChart, clefChangeChart, fermatasStavesChart, ottavaStavesChart, drumChart, aabaChart, articulationsChart, jazzArticulationsChart, everyGlyphChart, fullBandChart, instrumentNamesChart, pageSetupChart, clefsAndKeysChart, staffFurnitureChart, grandStaffChart, leadBassChart, twoVoiceChart, voiceCollisionsChart, invalidBarChart, longFormChart, nastyChart, marksChart, graceNotesChart, pianoChordsChart, stackedChordsChart, reviewChart, slurChart, titleBlockChart, untitledChart } from '@sibei/fixtures';
 import { PAPER_SIZES } from '@sibei/layout';
 import type { Paper } from '@sibei/layout';
 import type { Score } from '@sibei/model';
@@ -52,6 +52,7 @@ const FIXTURES: Record<string, () => Score> = {
   'piano-chords': pianoChordsChart,
   'title-block': titleBlockChart,
   articulations: articulationsChart,
+  'jazz-articulations': jazzArticulationsChart,
   // The multi-staff fixtures (SIB2-227): the engraver draws only the first staff until slice 4, and both paths must agree.
   'grand-staff': grandStaffChart,
   'two-voice': twoVoiceChart,

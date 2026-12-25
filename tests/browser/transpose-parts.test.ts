@@ -56,7 +56,7 @@ function railVersion(page: Page): Promise<string> {
   return page.locator('dt:text-is("version") + dd').textContent().then((t) => t ?? '');
 }
 function railKey(page: Page): Promise<string> {
-  return page.locator('dt:text-is("key") + dd').textContent().then((t) => t ?? '');
+  return page.locator('.facts-line span').first().textContent().then((t) => t ?? '');
 }
 
 async function clickNote(page: Page, cx: number, cy: number): Promise<void> {

@@ -182,3 +182,30 @@ caret, rendered through the one `layout()` + `engravePage()` path; the adapter o
 **Multi-selection (SIB2-278).** The selection is ids: the clicked note, the shift-click range to a second note (the same second click the slur control uses, now also a range), ctrl/cmd-clicked additions, a shift-clicked bar range, or Ctrl/Cmd A for the active staff (`lib/selection.ts`: `itemsBetween`/`itemsInBars`/`itemsInStaff`, pure). With more than one picked, `SelectionPanel` rides above the sheet; each button is a `SelectionEdit` that `selectionOps` expands into ordinary ops (`note.set` pitch/duration/tie/articulations, `note.rm`/`rest.rm`, `note.move`) sent as **one batch, so one ctrl-Z undoes it**. A step move takes the key signature accidental for the new step.
 
 **Copy, cut, paste, duplicate (SIB2-279).** A **clip** (`@sibei/model` `clip.ts`: `copyRange`, `Clip`) is the JSON `sbscore range copy` prints and the browser holds in `lib/clipboard.ts` (and puts on the system clipboard as text). `range.paste` (target `bar9.beat1`, payload `{clip}`, fresh ids recorded in `ids`) replaces the span it covers; `range.clear` empties whole bars; both live in `api/src/ops/range-ops.ts`, so a `batch` and MCP `edit_score` carry them. A paste never transposes, refuses another meter, a tuplet that would straddle a barline and a span past the last bar. In the browser Ctrl/Cmd C, X, V arrive as clipboard events (no permission) and act on the picked items or the selected bar; the selection toolbar has Copy, Cut, Duplicate and Paste here. Not built: paste-with-transposition into another key.
+
+## Keymap, command palette, rebinding (SIB2-268, SIB2-308)
+
+`packages/ui/src/lib/keymap.ts` is the one table of score-view keys: each `ChartAction` has default chord texts (`Mod+Shift+Z`), and the person's overrides live in `localStorage` (`sibei.shortcuts`, only the actions they changed). `chartActionFor`, the `?` overlay (which has Change/Reset) and the palette all read the chords **in force**, never the defaults. A key may belong to one action only (`setShortcut` refuses a clash). The note-input keys (`actionForKey`) are the mode's and are not rebindable.
+
+`lib/commands.ts` is the palette's registry (Ctrl/⌘ K, `CommandPalette.svelte`, mounted in `App.svelte`). Every command names the ops it reaches (`ops`); `tests/unit/ui-commands.test.ts` fails when an `OPERATION_TYPES` entry is reached by none, when a keymap action has no command, or when `RAIL_PANELS` drifts from the `<RailPanel title=…>` list in `ScoreView.svelte`. Add a new op or panel and that test tells you to give it a command. A palette command takes a person to the control (`lib/reveal.ts`) rather than running an op that needs a value; the open chart registers itself through `lib/palette-host.ts`.
+
+## Dragging a note (SIB2-307)
+
+`lib/drag.ts` (pure) plans a drop from the layout the sheet was drawn from: over another beat, bar or staff it is a **move** (`selectionOps`' sibling `moveOps` in `selection.ts`: `note.rm` + `rest.add` + `range.paste`, as one batch); on its own beat a vertical drag is a **re-pitch** (`selectionOps` 'step'). `SheetStack` owns the pointer events (capture, the 5px threshold, swallowing the click after a drag, Escape to cancel); `ScoreView` owns the gesture state and submits through `runOps`, so a drag is one batch and one undo. There is no drag-specific op: do not add one. A move gives the notes new ids, like cut and paste.
+
+## The score view's rail: three groups (SIB2-321)
+
+The rail's panels sit under three headings, in the order a person works. The axis is where a setting lives, which is
+also what an agent needs to know:
+
+- **Chart** is what is stored in the chart and travels with it: Transpose, Staves and voices, Title block, Tempo,
+  Clef and key, Chord symbols.
+- **Page** is how it is laid out and printed: Bars per line, Layout, Page setup, Footer, Face, Paper, Page numbers,
+  Bar numbers, Blank staves. (Several are render choices that are *not* stored; each panel's (i) says which.)
+- **Parts and export** is leaving the chart: Transposing parts, Part, Export.
+
+The headings are plain labels, not collapsible: every panel keeps its own open/closed memory (`rail-panels.ts`), and
+the command palette reaches a panel by name whatever group it is in (`RAIL_PANELS` in `lib/commands.ts`). Dorico's modes
+(Write, Engrave, Play, Print) were the reference; a mode switch that hides panels was not taken because every panel
+here is one click away and a hidden control is one a palette search has to un-hide. Revisit if the rail grows past
+about twenty panels.

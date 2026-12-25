@@ -176,6 +176,20 @@ Needs, for example, first:
 {"type":"text.rm","target":"bar1.beat1"}
 ```
 
+## nudge.set
+
+Move a chord symbol by hand: staff spaces right and down (0, 0 puts it back).
+
+Needs, for example, first:
+
+```json
+[{"type":"chord.set","target":"bar1.beat1","payload":{"text":"G7"}}]
+```
+
+```json
+{"type":"nudge.set","target":"bar1.beat1","payload":{"dx":1.5,"dy":-1}}
+```
+
 ## transpose
 
 Transpose the whole chart to a new key.
@@ -234,6 +248,28 @@ Needs, for example, first:
 
 ```json
 {"type":"ending.rm","target":"bar3"}
+```
+
+## partview.set
+
+Save a part view: a name, an instrument, and bars to a line of its own.
+
+```json
+{"type":"partview.set","payload":{"name":"Alto sax","instrument":"eb-alto","barsPerSystem":8}}
+```
+
+## partview.rm
+
+Remove a saved part view.
+
+Needs, for example, first:
+
+```json
+[{"type":"partview.set","payload":{"name":"Alto sax","instrument":"eb-alto"}}]
+```
+
+```json
+{"type":"partview.rm","payload":{"name":"Alto sax"}}
 ```
 
 ## tuplet.set

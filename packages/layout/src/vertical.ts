@@ -1,5 +1,5 @@
 import type { BarView, Clef, Id, OctaveShift, Pitch } from '@sibei/model';
-import { STEPS } from '@sibei/model';
+import { STACKED_ARTICULATIONS, STEPS } from '@sibei/model';
 import type { PageSpec } from './page.js';
 
 /**
@@ -56,6 +56,23 @@ export const GRACE_STEM_UNITS = 23;
 /** An ottava line sits this far past the highest or lowest note ink, and takes this much room itself (SIB2-184). */
 /** The row above the rehearsal row that holds a system's navigation marks (SIB2-175): a segno, coda or "D.S. al Coda". */
 export const NAV_BAND = 42;
+
+/**
+ * The guitar chord diagram over a chord symbol (SIB2-311), in layout units, shared with the engraver. The band is only
+ * added to a system when the score asks for diagrams, so a chart without them is laid out exactly as it was.
+ */
+export const DIAGRAM_STRING_GAP = 4.5;
+export const DIAGRAM_FRET_GAP = 5.5;
+export const DIAGRAM_FRETS = 4;
+/** The row above the grid for the open (o) and muted (x) markers. */
+export const DIAGRAM_MARKER_ROW = 8;
+export const DIAGRAM_WIDTH = DIAGRAM_STRING_GAP * 5;
+export const DIAGRAM_HEIGHT = DIAGRAM_MARKER_ROW + DIAGRAM_FRET_GAP * DIAGRAM_FRETS;
+/** Clear space between the chord symbol's top and the diagram's foot. */
+export const DIAGRAM_GAP = 4;
+export const DIAGRAM_BAND = DIAGRAM_HEIGHT + DIAGRAM_GAP + 3;
+/** A 1st/2nd ending's bracket and number sit at the very top of the band, so a system with one keeps this much clear above the diagrams. */
+export const DIAGRAM_ENDING_CLEAR = 16;
 export const OTTAVA_GAP = 15;
 export const OTTAVA_BAND = 6;
 
@@ -122,6 +139,8 @@ export const FERMATA_HEIGHT = 15;
 
 /** Room one articulation mark takes beside a notehead: its glyph plus the gap (SIB2-179), shared with the engraver. */
 export const ARTICULATION_BAND = 12;
+/** How far a jazz scoop, plop, fall or doit reaches above or below the notehead's edge (SIB2-309): 1.5 spaces less the half head. */
+export const SIDE_MARK_REACH = 10;
 
 export interface SystemVertical {
   /** Units from the top of the system to the top staff line. */
@@ -130,6 +149,8 @@ export interface SystemVertical {
   belowStaff: number;
   /** Units above the top staff line where every chord symbol's baseline sits. */
   chordBaselineOffset: number;
+  /** Units above the top staff line of the foot of the chord diagrams' band (SIB2-311), when the system has diagrams. */
+  diagramOffset?: number;
   /** Units above the top staff line of an 8va line (SIB2-184), when the system has one. */
   ottavaAboveOffset?: number;
   /** Units below the bottom staff line of an 8vb line, when the system has one. */
@@ -149,6 +170,10 @@ export interface SystemVerticalInput {
   lowFermatas?: boolean;
   bars: BarView[];
   hasChords: boolean;
+  /** Reserve a band above the chord row for guitar chord diagrams (SIB2-311). */
+  chordDiagrams?: boolean;
+  /** A bar of this system opens or closes a numbered ending, whose bracket rides above the diagrams (SIB2-311). */
+  hasEnding?: boolean;
   hasRehearsalMark: boolean;
   /** A bar of this system carries a navigation mark (SIB2-175): its row sits above everything else. */
   hasNavMark?: boolean;
@@ -214,18 +239,23 @@ export function staffInk(
       const below = (BOTTOM_LINE - lowest) * STEP_UNITS + NOTEHEAD_UNITS;
       inkAbove = Math.max(inkAbove, above + (stemUp ? STEM_UNITS : 0));
       // Marks sit on the notehead side, away from the stem, and each takes a band of room (SIB2-179).
-      if (item.articulations !== undefined && item.articulations.length > 0) {
-        const room = ARTICULATION_BAND * item.articulations.length;
+      const stacked = stackedMarks(item);
+      if (stacked > 0) {
+        const room = ARTICULATION_BAND * stacked;
         if (stemUp) inkBelow = Math.max(inkBelow, below + room);
         else inkAbove = Math.max(inkAbove, above + room);
       }
+      // A doit or plop climbs above the head and a fall or scoop dips below it, stem or no stem (SIB2-309).
+      const sides = item.articulations ?? [];
+      if (sides.includes('doit') || sides.includes('plop')) inkAbove = Math.max(inkAbove, above + SIDE_MARK_REACH);
+      if (sides.includes('fall') || sides.includes('scoop')) inkBelow = Math.max(inkBelow, below + SIDE_MARK_REACH);
       if (item.fermata === true && lowFermatas && (forced === 'down' || lowest < BOTTOM_LINE)) {
         // Hung under the note: its head, a down stem and an up stem's marks below the head all lie above it.
-        const marks = (item.articulations?.length ?? 0) * ARTICULATION_BAND;
+        const marks = stackedMarks(item) * ARTICULATION_BAND;
         const reach = below + (stemUp ? marks : STEM_UNITS);
         inkBelow = Math.max(inkBelow, Math.max(FERMATA_BASE, reach + FERMATA_GAP) + FERMATA_HEIGHT);
       } else if (item.fermata === true) {
-        const marks = (item.articulations?.length ?? 0) * ARTICULATION_BAND;
+        const marks = stackedMarks(item) * ARTICULATION_BAND;
         const reach = above + (stemUp ? STEM_UNITS : marks);
         inkAbove = Math.max(inkAbove, Math.max(FERMATA_BASE, reach + FERMATA_GAP) + FERMATA_HEIGHT);
       }
@@ -275,7 +305,8 @@ export function systemVertical(input: SystemVerticalInput, spec: PageSpec): Syst
   }
 
   const chordBaselineOffset = input.hasChords ? inkAbove + spec.chordClearance : 0;
-  const chordBand = input.hasChords ? chordBaselineOffset + spec.chordAscent : inkAbove;
+  const diagramOffset = input.hasChords && input.chordDiagrams === true ? chordBaselineOffset + spec.chordAscent : undefined;
+  const chordBand = input.hasChords ? chordBaselineOffset + spec.chordAscent + (diagramOffset === undefined ? 0 : DIAGRAM_BAND + (input.hasEnding === true ? DIAGRAM_ENDING_CLEAR : 0)) : inkAbove;
   const markBand = input.hasRehearsalMark ? chordBand + spec.rehearsalBand : chordBand;
 
   const aboveStaff = Math.max(spec.aboveStaff, markBand + (input.hasNavMark === true ? NAV_BAND : 0));
@@ -285,10 +316,16 @@ export function systemVertical(input: SystemVerticalInput, spec: PageSpec): Syst
     aboveStaff,
     belowStaff,
     chordBaselineOffset,
+    ...(diagramOffset === undefined ? {} : { diagramOffset }),
     ...(ottavaAboveOffset === undefined ? {} : { ottavaAboveOffset }),
     ...(ottavaBelowOffset === undefined ? {} : { ottavaBelowOffset }),
     ...(dynamicsOffset === undefined ? {} : { dynamicsOffset }),
     ...(lyricOffset === undefined ? {} : { lyricOffset, lyricVerses: verses }),
     height: aboveStaff + spec.staffHeight + belowStaff,
   };
+}
+
+/** How many of a note's marks stack over or under the head; the jazz marks beside it take no such room (SIB2-309). */
+export function stackedMarks(item: { articulations?: readonly string[] }): number {
+  return (item.articulations ?? []).filter((mark) => (STACKED_ARTICULATIONS as readonly string[]).includes(mark)).length;
 }

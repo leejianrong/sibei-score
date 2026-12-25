@@ -66,9 +66,6 @@
     </label>
   {/each}
   {#if problem !== null}<p class="problem" role="alert">{problem}</p>{/if}
-  <p class="note">
-    The whole page scales with the staff size, text included. Blank is the default. A logged, undoable edit (<code>page set</code>).
-  </p>
 </div>
 
 <style>
@@ -105,14 +102,10 @@
     border-color: var(--accent);
     outline: none;
   }
-  .problem,
-  .note {
+  .problem {
     grid-column: 1 / -1;
     margin: 0;
     font-size: 12px;
-    color: var(--ink-soft);
-  }
-  .problem {
     color: var(--error, #b00020);
   }
 </style>

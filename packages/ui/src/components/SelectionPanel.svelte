@@ -4,6 +4,7 @@
    * `SelectionEdit`, which `selectionOps` turns into ordinary ops sent as **one batch**, so a single ctrl-Z reverses
    * the whole edit. Nothing here writes anything itself.
    */
+  import InfoTip from './InfoTip.svelte';
   import type { Articulation, Dots, NoteValue } from '@sibei/model';
   import type { SelectionEdit } from '../lib/selection.js';
   import SegmentedControl from './SegmentedControl.svelte';
@@ -32,6 +33,10 @@
     { label: 'Staccato', marks: ['staccato'] },
     { label: 'Accent', marks: ['accent'] },
     { label: 'Marcato', marks: ['marcato'] },
+    { label: 'Scoop', marks: ['scoop'] },
+    { label: 'Plop', marks: ['plop'] },
+    { label: 'Fall', marks: ['fall'] },
+    { label: 'Doit', marks: ['doit'] },
     { label: 'No marks', marks: [] },
   ];
 
@@ -42,7 +47,10 @@
 </script>
 
 <div class="selection-panel" role="group" aria-label="Selection" data-testid="selection-panel">
-  <p class="count" data-testid="selection-count">{count} items selected{notes < count ? ` (${notes} notes)` : ''}</p>
+  <div class="field-head">
+    <p class="count" data-testid="selection-count">{count} items selected{notes < count ? ` (${notes} notes)` : ''}</p>
+    <InfoTip label="What this does"><p>Shift-click a second note to select the range, Ctrl/⌘-click to add or remove one, shift-click another bar to select a bar range, Ctrl/⌘ A for the whole staff. Ctrl/⌘ C, X and V copy, cut and paste at the first selected note or the selected bar (the clip is JSON the CLI reads too). One undo reverses an edit to all of it.</p></InfoTip>
+  </div>
   <div class="row">
     <button type="button" class="btn" disabled={saving} onclick={oncopy}>Copy</button>
     <button type="button" class="btn" disabled={saving} onclick={oncut}>Cut</button>
@@ -82,10 +90,6 @@
     <button type="button" class="btn" onclick={onclear}>Clear selection</button>
   </div>
   {#if error !== null}<p class="problem" role="alert">{error}</p>{/if}
-  <p class="note">
-    Shift-click a second note to select the range, Ctrl/⌘-click to add or remove one, shift-click another bar to select
-    a bar range, Ctrl/⌘ A for the whole staff. Ctrl/⌘ C, X and V copy, cut and paste at the first selected note or the selected bar (the clip is JSON the CLI reads too). One undo reverses an edit to all of it.
-  </p>
 </div>
 
 <style>
@@ -95,9 +99,14 @@
     align-items: center;
     gap: 8px 16px;
   }
-  .selection-panel > .note,
   .selection-panel > .problem {
     flex-basis: 100%;
+  }
+  .field-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
   }
   .count {
     margin: 0;
@@ -140,12 +149,6 @@
     flex: 1;
     min-width: 0;
     background: var(--panel-2);
-  }
-  .note {
-    margin: 0;
-    font-size: 11px;
-    color: var(--ink-faint);
-    line-height: 1.5;
   }
   .problem {
     margin: 0;

@@ -32,12 +32,29 @@ export interface PlaybackNote {
   duration: number;
   midi: number;
   voice: 'melody' | 'chord';
+  /**
+   * Which channel of the mixer this note belongs to (SIB2-312): a part's id for written music, `CHORD_CHANNEL` for the
+   * comped chord symbols. Mute, solo, volume and sound are chosen per channel, so parts play independently.
+   */
+  channel: string;
   /** The score bar (index into `score.bars`) and the tick within it, for a cursor. */
   bar: number;
   onset: number;
 }
 
+/** The mixer channel of the comped chord symbols. Part ids are `part-N`, so this never collides with one. */
+export const CHORD_CHANNEL = 'chords';
+
+export interface PlaybackChannel {
+  id: string;
+  /** What the mixer calls it: the part's name, or `Chords`. */
+  label: string;
+  kind: 'part' | 'chords';
+}
+
 export interface PlaybackPlan {
+  /** The channels that actually sound, in score order with chords last; a part with no notes to play is not listed. */
+  channels: PlaybackChannel[];
   notes: PlaybackNote[];
   /** One entry per bar as played, in order (a repeated bar appears twice): where its first beat sounds. */
   bars: { bar: number; start: number; duration: number }[];
@@ -139,6 +156,8 @@ export function playbackPlan(score: Score, options: PlaybackOptions = {}): Playb
   const withChords = options.chords ?? true;
 
   const staves = allStaves(score).filter((staff) => staff.type !== 'percussion');
+  const partOfStaff = new Map<string, { id: string; name: string }>();
+  for (const part of score.parts) for (const staff of part.staves) partOfStaff.set(staff.id, { id: part.id, name: part.name });
   const notes: PlaybackNote[] = [];
   const bars: PlaybackPlan['bars'] = [];
   // Open ties, keyed by staff, voice and pitch: the note being lengthened.
@@ -175,6 +194,7 @@ export function playbackPlan(score: Score, options: PlaybackOptions = {}): Playb
               duration: sounding.ticks * secPerTick,
               midi,
               voice: 'melody',
+              channel: partOfStaff.get(staff.id)?.id ?? 'part-1',
               bar: barIndex,
               onset: sounding.onset,
             };
@@ -198,6 +218,7 @@ export function playbackPlan(score: Score, options: PlaybackOptions = {}): Playb
             duration: (end - entry.onset) * secPerTick,
             midi,
             voice: 'chord',
+            channel: CHORD_CHANNEL,
             bar: barIndex,
             onset: entry.onset,
           });
@@ -208,5 +229,13 @@ export function playbackPlan(score: Score, options: PlaybackOptions = {}): Playb
     cursor += barTicks * secPerTick;
   }
   notes.sort((a, b) => a.start - b.start || a.midi - b.midi);
-  return { notes, bars, duration: cursor };
+  const sounding = new Set(notes.map((note) => note.channel));
+  const channels: PlaybackChannel[] = [
+    // A part made by `score.create` has no name, so the mixer would show a blank row: call it Part N.
+    ...score.parts.flatMap((part, index): PlaybackChannel[] =>
+      sounding.has(part.id) ? [{ id: part.id, label: part.name.trim() === '' ? `Part ${index + 1}` : part.name, kind: 'part' }] : [],
+    ),
+    ...(sounding.has(CHORD_CHANNEL) ? [{ id: CHORD_CHANNEL, label: 'Chords', kind: 'chords' as const }] : []),
+  ];
+  return { channels, notes, bars, duration: cursor };
 }

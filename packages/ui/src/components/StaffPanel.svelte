@@ -404,11 +404,6 @@
     <p class="problem" role="alert">{error}</p>
   {/if}
 
-  <p class="note">
-    The active staff and voice are where a new note lands; pick them here or click the sheet. Keys 1 to 4 pick a voice of the
-    active staff. Every change is a logged, undoable edit (<code>part|staff|voice add|rm</code>, <code>clef set</code>,
-    <code>instrument set</code>). A clef change at a bar is stored; the engraving draws each staff's opening clef for now.
-  </p>
 </div>
 
 {#snippet confirmRow(pending: { key: string; message: string; op: Operation })}
@@ -565,11 +560,5 @@
     margin: 0;
     font-size: 12px;
     color: var(--flag);
-  }
-  .note {
-    margin: 0;
-    font-size: 11px;
-    color: var(--ink-faint);
-    line-height: 1.5;
   }
 </style>

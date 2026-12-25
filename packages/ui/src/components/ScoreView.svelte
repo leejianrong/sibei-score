@@ -24,7 +24,7 @@
   import type { PageNumberFormat, PageNumberPosition, PageNumberSettings, Paper } from '@sibei/layout';
   import { displayTitle, formatKeySignature, formatPitch, pitchToMidi, projectScore, NEEDS_REVIEW, NO_SECTIONS_ADVISORY, reviewSummary } from '@sibei/model';
   import type { AccidentalDisplay, Id, KeySignature, Score, TieRole } from '@sibei/model';
-  import { writtenPart } from '@sibei/music';
+  import { applyPartView, writtenPart } from '@sibei/music';
   import {
     ApiError,
     exportRoute,
@@ -49,11 +49,15 @@
   import { absoluteTime, displayKey, formatBarRanges, paperLabel } from '../lib/format.js';
   import { boxFor, findItem, hitMargin, hitTest, loadFont, pageItemBoxes } from '../lib/hit-test.js';
   import type { Point } from '../lib/hit-test.js';
+  import { dragOps, dragWords, planDrag } from '../lib/drag.js';
+  import type { DragPlan } from '../lib/drag.js';
   import { beatSlotAt, chordAt, pageChordBoxes } from '../lib/chord-hit.js';
   import type { ChordBox } from '../lib/chord-hit.js';
   import { barAt, barBoxFor, pageBarBoxes } from '../lib/bar-hit.js';
   import { playbackPlan } from '@sibei/music';
   import { canPlay, startPlayback } from '../lib/playback.js';
+  import { SOUNDS, loadMix, mixFor, saveMix } from '../lib/mixer.js';
+  import type { ChannelMix, Mix } from '../lib/mixer.js';
   import { listenToMidi } from '../lib/midi-input.js';
   import type { Player } from '../lib/playback.js';
   import { FIRST_LANE, clampLane, laneLabel, needsQualifier, notePinnedIn, qualifierOf, staffClef, tupletOf } from '../lib/lanes.js';
@@ -76,6 +80,10 @@
   import { allStaves, barByNumber, barViews, beatOfOnset, onsetOfBeat, sectionStartingAt } from '@sibei/model';
   import ConnectionBanner from './ConnectionBanner.svelte';
   import RailPanel from './RailPanel.svelte';
+  import InfoTip from './InfoTip.svelte';
+  import { CLI_BINARY } from '../lib/branding.js';
+  import { barsLabel, quotePrompt } from '../lib/prompt.js';
+  import type { QuotedBars } from '../lib/prompt.js';
   import SegmentedControl from './SegmentedControl.svelte';
   import SheetStack from './SheetStack.svelte';
   import SourcePane from './SourcePane.svelte';
@@ -83,13 +91,17 @@
   import { hashOf } from '../lib/routing.js';
   import NoteInputPanel from './NoteInputPanel.svelte';
   import SelectionPanel from './SelectionPanel.svelte';
-  import { countNotes, edgeItem, itemsBetween, itemsInBars, itemsInStaff, liveItems, neighbourItem, selectionOps, selectionSpan } from '../lib/selection.js';
+  import { countNotes, edgeItem, itemsBetween, itemsInBars, itemsInStaff, liveItems, neighbourItem, selectionBars, selectionOps, selectionSpan } from '../lib/selection.js';
   import { clipboard, clipSummary, clipText, parseClipText, pasteOp } from '../lib/clipboard.js';
   import { copyRange } from '@sibei/model';
   import type { Clip } from '@sibei/model';
   import type { ArrowStep, SelectionEdit } from '../lib/selection.js';
   import ShortcutsOverlay from './ShortcutsOverlay.svelte';
   import { chartActionFor } from '../lib/keymap.js';
+  import type { ChartAction } from '../lib/keymap.js';
+  import type { Command } from '../lib/commands.js';
+  import { registerChartHost } from '../lib/palette-host.js';
+  import { revealPanel, revealSelected } from '../lib/reveal.js';
   import { deletedWords, describeBar, describeChord, describeItem, describeMany } from '../lib/announce.js';
   import { GHOST_ID, actionForKey, caretAtItem, caretLabel, ghostScore, inputContext, startInput, stepInput } from '../lib/note-input.js';
   import type { InputAction, InputState } from '../lib/note-input.js';
@@ -172,7 +184,13 @@
   // one is shown (a click on the written B♭ Tenor pitch would otherwise submit it as concert).
   let instrument = $state<ExportInstrument>('concert');
   const hasTransposingPart = $derived(score !== null && score.parts.some((part) => part.transposition !== 0));
-  const editable = $derived(instrument === 'concert' && !(written && hasTransposingPart));
+  // A saved part view (SIB2-314) on show: its name, or '' for none. It carries its own instrument and bars to a line, so
+  // while one is chosen it stands in for `instrument`, and the same name drives the export URL.
+  let activeView = $state('');
+  const partViews = $derived(score?.meta.partViews ?? []);
+  const view = $derived(partViews.find((candidate) => candidate.name === activeView) ?? null);
+  const viewInstrument = $derived<ExportInstrument>(view === null ? instrument : ((view.instrument as ExportInstrument) ?? 'concert'));
+  const editable = $derived(viewInstrument === 'concert' && !(written && hasTransposingPart));
 
   // The score actually rendered: the stored one for the concert view, its written part otherwise.
   // `writtenPart` is a pure transform (@sibei/music), the same one the server runs before an export,
@@ -182,6 +200,8 @@
       ? null
       : ghost !== null
         ? ghost
+        : view !== null
+        ? applyPartView(score, view, { ownParts: written && hasTransposingPart })
         : instrument === 'concert'
         ? written
           ? writtenPart(score, 'concert', { ownParts: true })
@@ -259,6 +279,35 @@
     if (score === null || kind === (score.meta.layout ?? 'lead-sheet')) return;
     deselect();
     await runOps([{ type: 'meta.set', payload: { layout: kind === 'lead-sheet' ? null : kind } }]);
+  }
+
+  // Saving a part view (SIB2-314): the name and bars to a line typed here, with the instrument chosen above.
+  let viewDraftName = $state('');
+  let viewDraftBars = $state('');
+  async function handleSavePartView(): Promise<void> {
+    const name = viewDraftName.trim();
+    if (score === null || name === '') return;
+    const ok = await runOps([
+      {
+        type: 'partview.set',
+        payload: { name, instrument, barsPerSystem: viewDraftBars === '' ? null : Number(viewDraftBars) },
+      },
+    ]);
+    if (ok) {
+      activeView = name;
+      viewDraftName = '';
+    }
+  }
+  async function handleRemovePartView(): Promise<void> {
+    if (score === null || view === null) return;
+    const name = view.name;
+    if (await runOps([{ type: 'partview.rm', payload: { name } }])) activeView = '';
+  }
+
+  async function handleChordDiagrams(show: boolean): Promise<void> {
+    if (score === null || show === (score.meta.chordDiagrams === true)) return;
+    deselect();
+    await runOps([{ type: 'meta.set', payload: { chordDiagrams: show ? true : null } }]);
   }
 
   async function handleInstrumentNames(show: boolean): Promise<void> {
@@ -434,6 +483,27 @@
   function stopPlayback(): void {
     player?.stop();
   }
+
+  // The mixer (SIB2-312): a way of listening kept in this browser per chart, never an op. `mixer` is what was chosen;
+  // `shownMix` is that over the channels the chart really has, so a new part appears with its defaults.
+  const playChannels = $derived(score === null ? [] : playbackPlan(score).channels);
+  let mixer = $state<Mix>({});
+  let mixerFor: string | null = null;
+  $effect(() => {
+    const id = score?.id ?? null;
+    if (id !== mixerFor) {
+      mixerFor = id;
+      mixer = id === null ? {} : loadMix(id);
+    }
+  });
+  const shownMix = $derived(mixFor(playChannels, mixer));
+  function setChannel(id: string, patch: Partial<ChannelMix>): void {
+    const current = shownMix[id];
+    if (current === undefined || score === null) return;
+    mixer = { ...shownMix, [id]: { ...current, ...patch } };
+    saveMix(score.id, mixer);
+    player?.setMix(mixer);
+  }
   function togglePlay(): void {
     if (playing) return stopPlayback();
     if (score === null || !canPlay()) return;
@@ -446,7 +516,7 @@
         playingBar = null;
         player = null;
       },
-    });
+    }, shownMix);
   }
   $effect(() => () => player?.stop());
   const playOverlay = $derived.by(() => {
@@ -496,7 +566,7 @@
   );
   const review = $derived(score === null ? null : reviewSummary(score));
   const bars = $derived(score === null ? 0 : score.bars.filter((bar) => bar.number !== 0).length);
-  const route = $derived(exportRoute({ format, paper, font, instrument, pageNumbers, blankStaves, written: written && hasTransposingPart, barNumbers }));
+  const route = $derived(exportRoute({ format, paper, font, instrument, ...(view === null ? {} : { view: view.name }), pageNumbers, blankStaves, written: written && hasTransposingPart, barNumbers }));
   const formatLabel = $derived(FORMATS.find((f) => f.value === format)?.label ?? 'PDF');
 
   // The same font metrics `pages` above just rendered from — hit-testing calls the engraver's
@@ -516,6 +586,33 @@
   function announce(text: string): void {
     liveMessage = '';
     void tick().then(() => (liveMessage = text));
+  }
+
+  // "Copy for Claude" (SIB2-301): the bars of whatever is selected, quoted as a prompt for an agent.
+  let copiedBars = $state(false);
+  const quoteBars = $derived.by((): QuotedBars | null => {
+    if (score === null) return null;
+    if (pickedIds.length > 0) return selectionBars(score, pickedIds);
+    if (barSel !== null) return { first: barSel.barNumber, last: barSel.barNumber };
+    if (chordSelection !== null) {
+      const found = /bar(\d+)/.exec(chordSelection.addr);
+      return found === null ? null : { first: Number(found[1]), last: Number(found[1]) };
+    }
+    return null;
+  });
+  async function copyForClaude(): Promise<void> {
+    if (score === null || quoteBars === null) return;
+    const text = quotePrompt(score, version, quoteBars);
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      // No clipboard permission (an insecure origin, or a denied prompt): say so instead of pretending.
+      announce('Could not copy: the browser refused clipboard access');
+      return;
+    }
+    copiedBars = true;
+    announce(`Copied bars ${barsLabel(quoteBars)} for Claude`);
+    setTimeout(() => (copiedBars = false), 1600);
   }
   // The text projection `sbscore show` prints (ADR-0009): the sheet's text alternative, kept off-screen beside it.
   const projection = $derived(score === null ? '' : projectScore(score));
@@ -598,6 +695,17 @@
       }
     }
     return false;
+  }
+
+  /** Where a chord was moved by hand, from the stored score by id (SIB2-313). */
+  function chordNudged(chordId: Id): { dx: number; dy: number } | null {
+    if (score === null) return null;
+    for (const bar of barViews(score)) {
+      for (const chord of bar.chords) {
+        if (chord.id === chordId) return chord.nudge ?? null;
+      }
+    }
+    return null;
   }
 
   const rangeOverlay = $derived.by(() => {
@@ -700,6 +808,7 @@
       barNumber: chordSel.barNumber,
       beat: chordSel.beat,
       spellingPinned: chordSel.chordId === null ? false : chordPinned(chordSel.chordId),
+      nudge: chordSel.chordId === null ? null : chordNudged(chordSel.chordId),
     };
   });
 
@@ -1105,6 +1214,43 @@
     extraIds = itemsInStaff(score, activeLane.staff);
   }
 
+  // Dragging a note (SIB2-307): grab a notehead, drop it on another beat to move it (one batch, one undo) or stay on its beat
+  // and drag up or down to re-pitch it. The planning and the ops are `lib/drag.ts`; this holds the gesture's state.
+  let drag = $state<{ pageIndex: number; anchor: Id; ids: Id[]; start: Point; plan: DragPlan } | null>(null);
+  const dragPreview = $derived.by(() => {
+    if (drag === null || drag.plan.kind === 'none') return null;
+    return { pageIndex: drag.pageIndex, box: drag.plan.ghost, kind: drag.plan.kind };
+  });
+
+  function handleDragStart(pageIndex: number, point: Point): boolean {
+    if (saving || !editable || noteInput !== null || score === null) return false;
+    const page = pages[pageIndex];
+    if (page === undefined) return false;
+    // Straight on a notehead only, so the slop that eases a click never turns a press on a bar into a drag. A rest stays put.
+    const hit = hitTest(pageItemBoxes(page.layout, musicFont), point, 0);
+    if (hit === null || hit.kind !== 'note') return false;
+    drag = { pageIndex, anchor: hit.id, ids: pickedIds.includes(hit.id) ? [...pickedIds] : [hit.id], start: point, plan: { kind: 'none' } };
+    return true;
+  }
+
+  function handleDragMove(pageIndex: number, point: Point): void {
+    const page = pages[pageIndex];
+    if (drag === null || score === null || page === undefined) return;
+    drag.plan = planDrag({ score, page: page.layout, boxes: pageItemBoxes(page.layout, musicFont), anchor: drag.anchor, start: drag.start, now: point });
+  }
+
+  async function handleDragEnd(_pageIndex: number, _point: Point, commit: boolean, moved: boolean): Promise<void> {
+    const done = drag;
+    drag = null;
+    if (done === null || score === null || !commit || !moved || done.plan.kind === 'none') return;
+    const operations = dragOps(score, done.ids, done.anchor, done.plan);
+    if (operations.length === 0) return;
+    // A pitch drag keeps the notes picked (a second drag carries on); a move makes new notes, so nothing stays picked.
+    if (done.plan.kind === 'pitch' && !pickedIds.includes(done.anchor)) selectItem(done.anchor);
+    const ok = await runOps(operations, done.plan.kind === 'pitch');
+    if (ok) announce(dragWords(done.plan, done.ids.length));
+  }
+
   /** In note input a click only moves the caret: onto a note (typing then overwrites it) or to the end of a bar's music. */
   function handleInputClick(page: (typeof pages)[number], point: Point, pxPerUnit?: number): void {
     if (score === null || noteInput === null) return;
@@ -1331,6 +1477,11 @@
     if (score === null || target === undefined || keyEquals(target.key, score.meta.key)) return;
     deselect();
     await runOps([{ type: 'transpose', payload: { to: target.key } }]);
+  }
+
+  async function handleChordNudge(dx: number, dy: number): Promise<void> {
+    if (score === null || chordSel === null) return;
+    await runOps([{ type: 'nudge.set', target: chordSel.addr, payload: { object: 'chord', dx, dy } }], true);
   }
 
   async function handleChordRemove(): Promise<void> {
@@ -1566,6 +1717,83 @@
   });
 
   /**
+   * What a chart-level action does (SIB2-268, SIB2-308). The key handler below calls it with the event, the command
+   * palette with none; both have already checked the chart is editable and not saving.
+   */
+  function performAction(action: ChartAction, event: KeyboardEvent | null): void {
+    if (score === null) return;
+    if (action.startsWith('voice-')) {
+      if (!multiLane) return;
+      const voice = voiceForKey(score, activeLane, action.slice('voice-'.length));
+      if (voice === null) return;
+      event?.preventDefault();
+      laneChoice = { staff: activeLane.staff, voice };
+      return;
+    }
+    switch (action) {
+      case 'note-input':
+        event?.preventDefault();
+        startNoteInput();
+        return;
+      case 'select-all':
+        event?.preventDefault();
+        selectAllInStaff();
+        return;
+      case 'delete':
+        if (pickedIds.length > 0) {
+          event?.preventDefault();
+          void handleSelectionEdit({ type: 'delete' });
+        } else if (chordSel !== null && chordSel.mode === 'edit') {
+          event?.preventDefault();
+          void handleChordRemove();
+        }
+        return;
+      case 'deselect':
+        if (pickedIds.length > 0 || barSel !== null || chordSel !== null) {
+          deselect();
+          announce('Selection cleared');
+        }
+        return;
+      case 'next':
+      case 'prev':
+      case 'next-bar':
+      case 'prev-bar':
+      case 'up':
+      case 'down':
+        event?.preventDefault();
+        moveSelection(action);
+        return;
+    }
+  }
+
+  /** A command chosen in the palette, run on this chart (SIB2-308). Says why when it cannot be, like a refused key would not. */
+  function runCommand(command: Command): void {
+    const target = command.target;
+    if (target.kind === 'panel') {
+      if (!revealPanel(target.panel)) announce(`The ${target.panel} panel is not shown for this chart`);
+      return;
+    }
+    if (target.kind === 'selection') {
+      if (!editable) announce('Switch the part to concert pitch to edit');
+      else if (pickedIds.length === 0 && barSel === null && chordSel === null) announce(target.hint);
+      else if (!revealSelected()) announce(target.hint);
+      return;
+    }
+    if (target.kind !== 'action') return;
+    const action = target.action;
+    if (action === 'help') showShortcuts = !showShortcuts;
+    else if (action === 'undo' || action === 'redo') {
+      if (editable) void runMove(action);
+      else announce('Switch the part to concert pitch to edit');
+    } else if (action === 'play') togglePlay();
+    else if (noteInput !== null) announce('Leave note input first (Esc)');
+    else if (!editable || saving) announce(saving ? 'Saving, try again in a moment' : 'Switch the part to concert pitch to edit');
+    else performAction(action, null);
+  }
+
+  $effect(() => registerChartHost({ run: runCommand }));
+
+  /**
    * Every key of the score view goes through the one table in `../lib/keymap.ts` (SIB2-268), which is also what the `?`
    * overlay prints: undo/redo, the note-input switch, the voice digits, and the selection keys (arrows, Delete, Escape,
    * select-all). While note input is open the table claims only undo, redo and `?`; every other key is the mode's
@@ -1607,48 +1835,7 @@
       if (action === null || !editable || saving) return;
       // A focused control owns its own keys: a select's arrows, a button's Delete, a link's Enter.
       if (control) return;
-      switch (action) {
-        case 'note-input':
-          event.preventDefault();
-          startNoteInput();
-          return;
-        case 'voice': {
-          if (!multiLane) return;
-          const voice = voiceForKey(score, activeLane, event.key);
-          if (voice === null) return;
-          event.preventDefault();
-          laneChoice = { staff: activeLane.staff, voice };
-          return;
-        }
-        case 'select-all':
-          event.preventDefault();
-          selectAllInStaff();
-          return;
-        case 'delete':
-          if (pickedIds.length > 0) {
-            event.preventDefault();
-            void handleSelectionEdit({ type: 'delete' });
-          } else if (chordSel !== null && chordSel.mode === 'edit') {
-            event.preventDefault();
-            void handleChordRemove();
-          }
-          return;
-        case 'deselect':
-          if (pickedIds.length > 0 || barSel !== null || chordSel !== null) {
-            deselect();
-            announce('Selection cleared');
-          }
-          return;
-        case 'next':
-        case 'prev':
-        case 'next-bar':
-        case 'prev-bar':
-        case 'up':
-        case 'down':
-          event.preventDefault();
-          moveSelection(action);
-          return;
-      }
+      performAction(action, event);
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -1731,6 +1918,16 @@
 
       <div class="group rail-selected" bind:this={selectedPane} data-testid="selected-pane">
         <h3>Selected</h3>
+        {#if quoteBars !== null}
+          <div class="quote">
+            <button type="button" class="quote-btn" onclick={() => void copyForClaude()}>
+              {copiedBars ? 'Copied' : 'Copy for Claude'}
+            </button>
+            <InfoTip label="What this copies">
+              <p>Puts the selected bars on the clipboard as a prompt: their text view with the real addresses, the chart's version, and a line to finish. <code>{CLI_BINARY} show {score.id} --bars {barsLabel(quoteBars)}</code> prints the same view.</p>
+            </InfoTip>
+          </div>
+        {/if}
         {#if chordSelection !== null}
           {#key `${chordSelection.mode}:${chordSelection.addr}`}
             <ChordInspector
@@ -1740,6 +1937,7 @@
               error={saveError}
               onsave={handleChordSave}
               onremove={handleChordRemove}
+              onnudge={handleChordNudge}
               ondeselect={deselect}
               onreload={handleReload}
             />
@@ -1834,76 +2032,84 @@
             />
           {/key}
         {:else}
-          <p class="inspector-empty">
-            Nothing selected. Click a note or a rest to edit it, a bar or its barline to set its
-            structure, or the band above a bar to add a chord.
-          </p>
-          {#if editable}
-            <button
-              type="button"
-              class="add-bar"
-              disabled={saving}
-              onclick={() => void runOps([{ type: 'bar.add' }])}
-            >
-              Add a bar at the end
-            </button>
-          {/if}
+          <div class="empty-row">
+            <p class="inspector-empty">Nothing selected</p>
+            <InfoTip label="What can be selected">
+              <p>Click a note or a rest to edit it, a bar or its barline to set its structure, or the band above a bar to add a chord.</p>
+            </InfoTip>
+            {#if editable}
+              <button
+                type="button"
+                class="add-bar"
+                aria-label="Add a bar at the end"
+                title="Add a bar at the end"
+                disabled={saving}
+                onclick={() => void runOps([{ type: 'bar.add' }])}
+              >
+                + Bar
+              </button>
+            {/if}
+          </div>
         {/if}
       </div>
 
       <div class="rail-scroll">
       <!-- Deliberately not repeating `style` here — it is printed on the page, two centimetres
            away. The rail carries what the page cannot say. -->
-      <dl class="facts">
-        <dt>key</dt>
-        <dd>{displayKey(formatKeySignature(score.meta.key))}</dd>
-        <dt>time</dt>
-        <dd>{score.meta.time.beats}/{score.meta.time.beatValue}</dd>
-        <dt>bars</dt>
-        <dd>{bars}</dd>
-        <dt>pages</dt>
-        <dd>{pages.length} · {paperLabel(paper)}</dd>
-        <dt>version</dt>
-        <dd>v{version}</dd>
-        <dt>updated</dt>
-        <dd>{absoluteTime(updatedAt)}</dd>
-        <dt>id</dt>
-        <dd class="id">{score.id}</dd>
-      </dl>
-
-      <div class="group">
-        <h3>Review</h3>
-        <!-- `anythingFlagged` is the model's single answer, and until KAN-597 it was not: it read
-             the *stored* `bar.review.flagged` while the two lines below derived the same fact from
-             the bar's contents, so this branch printed "Nothing flagged." over a chart with two
-             invalid bars. Every chart authored through the API was right — the applier stamps the
-             flag on write — so it was correct exactly where anyone looked. Nothing about the branch
-             changes; the answer it asks for does. -->
-        {#if review === null || !review.anythingFlagged}
-          <p class="review-ok">Nothing flagged.</p>
-        {:else}
-          <!-- The wording is the model's, not this component's: `reviewSummary` is what the text
-               projection prints too, so the two surfaces cannot describe the same chart in two
-               vocabularies. A blank chart now reports nothing, which is why the first thing a new
-               user sees is no longer a chart entirely in review. -->
-          <div class="review-flag">
-            <span class="bang">!</span>{review.meterNote ?? NEEDS_REVIEW}
-            {#if review.invalidBars.length > 0}
-              <span class="bars">{formatBarRanges(review.invalidBars)}</span>
-            {/if}
-          </div>
-        {/if}
-        <!-- A layout advisory, not a review flag (V14, ADR-0015): sections drive line-breaking, so
-             a section-less chart — every fresh import (ADR-0021) — lays out on a plain four-bar grid
-             until one is added. Non-blocking by decision (ADR-0013/0019 never refuse a draft), so it
-             is a prompt beside the flags, never a `!`. `showNoSectionsAdvisory` is the model's single answer (false on a `score` layout, SIB2-238), the
-             same one the text projection prints, so the two surfaces cannot word it differently. -->
-        {#if review !== null && review.showNoSectionsAdvisory}
-          <p class="review-advisory">{NO_SECTIONS_ADVISORY}</p>
-        {/if}
+      <div class="facts">
+        <p class="facts-line">
+          <span>{displayKey(formatKeySignature(score.meta.key))}</span>
+          <span>{score.meta.time.beats}/{score.meta.time.beatValue}</span>
+          <span>{bars} {bars === 1 ? 'bar' : 'bars'}</span>
+        </p>
+        <InfoTip label="About this chart">
+          <dl>
+            <dt>pages</dt>
+            <dd>{pages.length} · {paperLabel(paper)}</dd>
+            <dt>version</dt>
+            <dd>v{version}</dd>
+            <dt>updated</dt>
+            <dd>{absoluteTime(updatedAt)}</dd>
+            <dt>id</dt>
+            <dd>{score.id}</dd>
+          </dl>
+        </InfoTip>
       </div>
 
+      {#if (review !== null && review.anythingFlagged) || (review !== null && review.showNoSectionsAdvisory)}
+        <div class="group">
+          <h3>Review</h3>
+          {#if review !== null && review.anythingFlagged}
+            <!-- The wording is the model's, not this component's: `reviewSummary` is what the text
+                 projection prints too, so the two surfaces cannot describe a chart in two vocabularies.
+                 `anythingFlagged` is the model's single answer (KAN-597). Nothing flagged says nothing. -->
+            <div class="review-flag">
+              <span class="bang">!</span>{review.meterNote ?? NEEDS_REVIEW}
+              {#if review.invalidBars.length > 0}
+                <span class="bars">{formatBarRanges(review.invalidBars)}</span>
+              {/if}
+            </div>
+          {/if}
+          <!-- A layout advisory, not a review flag (V14, ADR-0015, ADR-0013/0019): never a `!`. The
+               surface names it; the sentence, the model's single answer (also the text projection's),
+               is one interaction away. -->
+          {#if review !== null && review.showNoSectionsAdvisory}
+            <div class="review-advisory">
+              <span>No sections</span>
+              <InfoTip label="About sections">
+                <p>{NO_SECTIONS_ADVISORY}</p>
+              </InfoTip>
+            </div>
+          {/if}
+        </div>
+      {/if}
+
+      <h2 class="rail-group">Chart</h2>
+
       <RailPanel title="Transpose">
+        {#snippet info()}
+          <p>Changes the chart's concert key — the melody and chords move together. A logged, undoable edit, not a view: the version bumps.</p>
+        {/snippet}
         <div class="transpose-row">
           <select
             class="key-select"
@@ -1924,14 +2130,18 @@
             {saving ? 'Working…' : 'Transpose'}
           </button>
         </div>
-        <p class="control-note">
-          Changes the chart's concert key — the melody and chords move together. A logged, undoable
-          edit, not a view: the version bumps.
-        </p>
       </RailPanel>
 
       {#if editable}
         <RailPanel title="Staves and voices" open>
+          {#snippet info()}
+            <p>
+              The active staff and voice are where a new note lands; pick them here or click the sheet. Keys 1 to 4 pick a voice of
+              the active staff. Every change is a logged, undoable edit (<code>part|staff|voice add|rm</code>,
+              <code>clef set</code>, <code>instrument set</code>). A clef change at a bar is stored; the engraving draws each
+              staff's opening clef for now.
+            </p>
+          {/snippet}
           <StaffPanel
             {score}
             lane={activeLane}
@@ -1945,6 +2155,9 @@
       {/if}
 
       <RailPanel title="Title block">
+        {#snippet info()}
+          <p>Printed above the first system. A logged, undoable edit (<code>meta set --title --subtitle --composer --arranger --style</code>).</p>
+        {/snippet}
         <input class="meta-input" aria-label="Title" placeholder="Title" bind:value={titleDraft} />
         <input class="meta-input" aria-label="Subtitle" placeholder="Subtitle" bind:value={subtitleDraft} />
         <textarea class="meta-input" aria-label="Composer" placeholder="Composer (one per line)" rows="2" bind:value={composerDraft}></textarea>
@@ -1953,93 +2166,12 @@
         <button type="button" class="transpose-btn" disabled={saving || !titleBlockDirty} onclick={handleTitleBlockSave}>
           {saving ? 'Working…' : 'Set title block'}
         </button>
-        <p class="control-note">
-          Printed above the first system. A logged, undoable edit (<code>meta set --title --subtitle --composer --arranger --style</code>).
-        </p>
-      </RailPanel>
-
-      <RailPanel title="Bars per line">
-        <select
-          class="part-select"
-          aria-label="Bars per line"
-          value={score.meta.barsPerSystem ?? 4}
-          disabled={saving}
-          onchange={(event) => void handleBarsPerSystem(Number((event.currentTarget as HTMLSelectElement).value))}
-        >
-          {#each [1, 2, 3, 4, 5, 6, 7, 8] as count (count)}
-            <option value={count}>{count}{count === 4 ? ' (the grid)' : ''}</option>
-          {/each}
-        </select>
-        <p class="control-note">Where one line should end instead, click a bar and set its line break. A logged, undoable edit (<code>meta set --bars-per-system</code>, <code>break set</code>).</p>
-      </RailPanel>
-
-      <RailPanel title="Layout">
-        <select
-          class="part-select"
-          aria-label="How systems are broken"
-          value={score.meta.layout ?? 'lead-sheet'}
-          disabled={saving}
-          onchange={(event) => void handleLayout((event.currentTarget as HTMLSelectElement).value as 'lead-sheet' | 'score')}
-        >
-          <option value="lead-sheet">Lead sheet (four bars to a line)</option>
-          <option value="score">Score (lines break by width)</option>
-        </select>
-        <p class="control-note">For a chart of several staves. A logged, undoable edit (<code>meta set --layout</code>).</p>
-        <label class="control-note"
-          ><input
-            type="checkbox"
-            aria-label="Print instrument names"
-            checked={score.meta.showInstrumentNames === true}
-            disabled={saving}
-            onchange={(event) => void handleInstrumentNames((event.currentTarget as HTMLInputElement).checked)}
-          /> Print instrument names (full on the first line, short after; <code>meta set --instrument-names</code>)</label>
-      </RailPanel>
-
-      <RailPanel title="Page setup">
-        <PageSetupPanel {score} {saving} onops={runOps} />
-      </RailPanel>
-
-      <RailPanel title="Clef and key">
-        <select
-          class="part-select"
-          aria-label="Where clef and key signature are drawn"
-          value={score.meta.signaturePolicy ?? 'every'}
-          disabled={saving}
-          onchange={(event) => void handleSignaturePolicy((event.currentTarget as HTMLSelectElement).value as 'every' | 'first' | 'page')}
-        >
-          <option value="every">Every system</option>
-          <option value="first">First system only</option>
-          <option value="page">First system of each page</option>
-        </select>
-        <p class="control-note">Later systems without them get the room back. A logged, undoable edit (<code>meta set --signature-policy</code>).</p>
-      </RailPanel>
-
-      <RailPanel title="Footer">
-        <textarea
-          class="footer-text"
-          aria-label="Page footer text"
-          rows="3"
-          maxlength="500"
-          placeholder="© 2026 … · lead sheet by …"
-          bind:value={footerDraft}
-        ></textarea>
-        <div class="transpose-row">
-          <select class="key-select" aria-label="Pages carrying the footer" bind:value={footerPagesDraft}>
-            <option value="all">Every page</option>
-            <option value="first">First page</option>
-            <option value="last">Last page</option>
-          </select>
-          <button type="button" class="transpose-btn" disabled={saving || !footerDirty} onclick={handleFooterSave}>
-            {saving ? 'Working…' : 'Set footer'}
-          </button>
-        </div>
-        <p class="control-note">
-          A copyright or credit line in the bottom margin, wrapped to fit. A logged, undoable edit
-          (<code>meta set --footer</code>).
-        </p>
       </RailPanel>
 
       <RailPanel title="Tempo">
+        {#snippet info()}
+          <p>A metronome mark above the first bar; notation only, nothing plays. A logged, undoable edit (<code>meta set --tempo</code>).</p>
+        {/snippet}
         <div class="transpose-row">
           <select class="key-select" aria-label="Tempo beat unit" bind:value={tempoUnit}>
             <option value="4">quarter =</option>
@@ -2065,13 +2197,29 @@
             Remove
           </button>
         </div>
-        <p class="control-note">
-          A metronome mark above the first bar; notation only, nothing plays. A logged, undoable edit
-          (<code>meta set --tempo</code>).
-        </p>
+      </RailPanel>
+
+      <RailPanel title="Clef and key">
+        {#snippet info()}
+          <p>Later systems without them get the room back. A logged, undoable edit (<code>meta set --signature-policy</code>).</p>
+        {/snippet}
+        <select
+          class="part-select"
+          aria-label="Where clef and key signature are drawn"
+          value={score.meta.signaturePolicy ?? 'every'}
+          disabled={saving}
+          onchange={(event) => void handleSignaturePolicy((event.currentTarget as HTMLSelectElement).value as 'every' | 'first' | 'page')}
+        >
+          <option value="every">Every system</option>
+          <option value="first">First system only</option>
+          <option value="page">First system of each page</option>
+        </select>
       </RailPanel>
 
       <RailPanel title="Chord symbols">
+        {#snippet info()}
+          <p>How this chart prints its chords; the chord text is unchanged. A logged, undoable edit (<code>meta set --chord-style</code>).</p>
+        {/snippet}
         <select
           class="key-select"
           aria-label="Print chords as"
@@ -2083,27 +2231,109 @@
           <option value="dash">Δ · -7 · -7♭5</option>
           <option value="words">maj7 · min7 · m7♭5</option>
           <option value="real-book">MA7 · MI7 · MI7♭5</option>
+          <option value="nashville">1 · 2m7 · ♭3 (Nashville numbers)</option>
+          <option value="roman">I · ii7 · ♭III (Roman numerals)</option>
         </select>
-        <p class="control-note">
-          How this chart prints its chords; the chord text is unchanged. A logged, undoable edit
-          (<code>meta set --chord-style</code>).
-        </p>
+        <label class="control-note"
+          ><input
+            type="checkbox"
+            aria-label="Print guitar chord diagrams"
+            checked={score?.meta.chordDiagrams === true}
+            disabled={saving}
+            onchange={(event) => void handleChordDiagrams((event.currentTarget as HTMLInputElement).checked)}
+          /> Guitar chord diagrams</label>
+      </RailPanel>
+
+      <h2 class="rail-group">Page</h2>
+
+      <RailPanel title="Bars per line">
+        {#snippet info()}
+          <p>Where one line should end instead, click a bar and set its line break. A logged, undoable edit (<code>meta set --bars-per-system</code>, <code>break set</code>).</p>
+        {/snippet}
+        <select
+          class="part-select"
+          aria-label="Bars per line"
+          value={score.meta.barsPerSystem ?? 4}
+          disabled={saving}
+          onchange={(event) => void handleBarsPerSystem(Number((event.currentTarget as HTMLSelectElement).value))}
+        >
+          {#each [1, 2, 3, 4, 5, 6, 7, 8] as count (count)}
+            <option value={count}>{count}{count === 4 ? ' (the grid)' : ''}</option>
+          {/each}
+        </select>
+      </RailPanel>
+
+      <RailPanel title="Layout">
+        {#snippet info()}
+          <p>For a chart of several staves. A logged, undoable edit (<code>meta set --layout</code>). Instrument names print in full on the first line and short after (<code>meta set --instrument-names</code>).</p>
+        {/snippet}
+        <select
+          class="part-select"
+          aria-label="How systems are broken"
+          value={score.meta.layout ?? 'lead-sheet'}
+          disabled={saving}
+          onchange={(event) => void handleLayout((event.currentTarget as HTMLSelectElement).value as 'lead-sheet' | 'score')}
+        >
+          <option value="lead-sheet">Lead sheet (four bars to a line)</option>
+          <option value="score">Score (lines break by width)</option>
+        </select>
+        <label class="control-note"
+          ><input
+            type="checkbox"
+            aria-label="Print instrument names"
+            checked={score.meta.showInstrumentNames === true}
+            disabled={saving}
+            onchange={(event) => void handleInstrumentNames((event.currentTarget as HTMLInputElement).checked)}
+          /> Print instrument names</label>
+      </RailPanel>
+
+      <RailPanel title="Page setup">
+        {#snippet info()}
+          <p>The whole page scales with the staff size, text included. Blank is the default. A logged, undoable edit (<code>page set</code>).</p>
+        {/snippet}
+        <PageSetupPanel {score} {saving} onops={runOps} />
+      </RailPanel>
+
+      <RailPanel title="Footer">
+        {#snippet info()}
+          <p>A copyright or credit line in the bottom margin, wrapped to fit. A logged, undoable edit (<code>meta set --footer</code>).</p>
+        {/snippet}
+        <textarea
+          class="footer-text"
+          aria-label="Page footer text"
+          rows="3"
+          maxlength="500"
+          placeholder="© 2026 … · lead sheet by …"
+          bind:value={footerDraft}
+        ></textarea>
+        <div class="transpose-row">
+          <select class="key-select" aria-label="Pages carrying the footer" bind:value={footerPagesDraft}>
+            <option value="all">Every page</option>
+            <option value="first">First page</option>
+            <option value="last">Last page</option>
+          </select>
+          <button type="button" class="transpose-btn" disabled={saving || !footerDirty} onclick={handleFooterSave}>
+            {saving ? 'Working…' : 'Set footer'}
+          </button>
+        </div>
       </RailPanel>
 
       <RailPanel title="Face">
+        {#snippet info()}
+          <p>Bravura, engraved · Petaluma, the handwritten Real Book face. The face is chosen per render, not per chart.</p>
+        {/snippet}
         <SegmentedControl
           label="Music face"
           options={FONTS}
           value={font}
           onselect={(chosen) => (font = chosen)}
         />
-        <p class="control-note">
-          Bravura, engraved · Petaluma, the handwritten Real Book face. The face is chosen per
-          render, not per chart.
-        </p>
       </RailPanel>
 
       <RailPanel title="Paper">
+        {#snippet info()}
+          <p>Paper changes the line breaks, so the page above changes with it.</p>
+        {/snippet}
         <SegmentedControl
           label="Paper size"
           options={PAPERS}
@@ -2111,10 +2341,12 @@
           display={paperLabel}
           onselect={(chosen) => (paper = chosen)}
         />
-        <p class="control-note">Paper changes the line breaks, so the page above changes with it.</p>
       </RailPanel>
 
       <RailPanel title="Page numbers">
+        {#snippet info()}
+          <p>Printed in the margin of every page of the PDF. Off by default; a render choice, not stored in the chart.</p>
+        {/snippet}
         <select
           class="part-select"
           aria-label="Page number position"
@@ -2139,27 +2371,37 @@
           </select>
           <label class="control-note"><input type="checkbox" bind:checked={numberFirst} /> Number the first page</label>
         {/if}
-        <p class="control-note">Printed in the margin of every page of the PDF. Off by default; a render choice, not stored in the chart.</p>
-      </RailPanel>
-
-      <RailPanel title="Blank staves">
-        <label class="control-note"><input type="checkbox" bind:checked={blankStaves} /> Fill the rest of the last page with empty staves</label>
-        <p class="control-note">For writing in by hand. Off by default; a render choice, not stored in the chart (<code>export --blank-staves</code>).</p>
       </RailPanel>
 
       <RailPanel title="Bar numbers">
+        {#snippet info()}
+          <p>Drawn by default. A render choice, not stored in the chart (<code>export --no-bar-numbers</code>).</p>
+        {/snippet}
         <label class="control-note"><input type="checkbox" bind:checked={barNumbers} /> Number the bar at the head of each line</label>
-        <p class="control-note">Drawn by default. A render choice, not stored in the chart (<code>export --no-bar-numbers</code>).</p>
       </RailPanel>
+
+      <RailPanel title="Blank staves">
+        {#snippet info()}
+          <p>For writing in by hand. Off by default; a render choice, not stored in the chart (<code>export --blank-staves</code>).</p>
+        {/snippet}
+        <label class="control-note"><input type="checkbox" bind:checked={blankStaves} /> Fill the rest of the last page with empty staves</label>
+      </RailPanel>
+
+      <h2 class="rail-group">Parts and export</h2>
 
       {#if hasTransposingPart}
         <RailPanel title="Transposing parts">
+        {#snippet info()}
+          <p>The print is concert by default. A view, nothing stored (<code>export --written</code>); editing is off while it is on.</p>
+        {/snippet}
           <label class="control-note"><input type="checkbox" bind:checked={written} /> Write each at its own written pitch</label>
-          <p class="control-note">The print is concert by default. A view, nothing stored (<code>export --written</code>); editing is off while it is on.</p>
         </RailPanel>
       {/if}
 
       <RailPanel title="Part" open plain>
+        {#snippet info()}
+          <p>A written part for a transposing instrument — a render-time view (ADR-0016). The concert chart is unchanged. A saved view adds a name and its own bars to a line, so one chart prints as several parts (<code>partview set</code>, <code>export --view</code>); nothing is copied.</p>
+        {/snippet}
         <select
           class="part-select"
           aria-label="Instrument part"
@@ -2170,22 +2412,102 @@
             <option value={option.value}>{option.label} — {option.hint}</option>
           {/each}
         </select>
+        <div class="part-views">
+          {#if partViews.length > 0}
+            <div class="transpose-row">
+              <select class="part-select" aria-label="Saved view" bind:value={activeView}>
+                <option value="">No saved view</option>
+                {#each partViews as saved (saved.name)}
+                  <option value={saved.name}>{saved.name}{saved.barsPerSystem === undefined ? '' : ` · ${saved.barsPerSystem} bars a line`}</option>
+                {/each}
+              </select>
+              {#if view !== null}
+                <button type="button" class="transpose-btn" aria-label="Remove part view" disabled={saving} onclick={handleRemovePartView}>Remove</button>
+              {/if}
+            </div>
+          {/if}
+          <input
+            class="key-select"
+            type="text"
+            maxlength="40"
+            placeholder="Save as part view"
+            aria-label="Name of the part view"
+            bind:value={viewDraftName}
+          />
+          <div class="transpose-row">
+            <select class="key-select" aria-label="Bars to a line for the part view" bind:value={viewDraftBars}>
+              <option value="">Chart's lines</option>
+              {#each [1, 2, 3, 4, 5, 6, 7, 8] as count (count)}
+                <option value={String(count)}>{count} a line</option>
+              {/each}
+            </select>
+            <button type="button" class="transpose-btn" aria-label="Keep part view" disabled={saving || viewDraftName.trim() === ''} onclick={handleSavePartView}>Keep</button>
+          </div>
+        </div>
         {#if !editable}
           <!-- The part is drawn from the concert score by the same transform the export runs, so it
                is a true preview — but a preview, so the sheet says so and editing is off. -->
           <p class="control-note preview-note">
-            Previewing the {INSTRUMENTS.find((o) => o.value === instrument)?.label} part — a view,
+            Previewing the {view !== null ? view.name : INSTRUMENTS.find((o) => o.value === instrument)?.label} part — a view,
             nothing stored. Switch to <b>Concert score</b> to edit.
-          </p>
-        {:else}
-          <p class="control-note">
-            A written part for a transposing instrument — a render-time view (ADR-0016). The concert
-            chart is unchanged.
           </p>
         {/if}
       </RailPanel>
 
+      {#if playChannels.length > 0 && canPlay()}
+        <RailPanel title="Mixer">
+          {#snippet info()}
+            <p>Mute, solo, volume and sound for each part and the chords. A way of listening, kept in this browser for this chart; nothing is stored in the chart. The sounds are synthesised stand-ins, not instrument samples, and a new sound is heard from the next Play.</p>
+          {/snippet}
+          <ul class="mixer">
+            {#each playChannels as channel (channel.id)}
+              {@const mine = shownMix[channel.id]}
+              {#if mine !== undefined}
+                <li class="mix-row" data-channel={channel.id}>
+                  <span class="mix-name">{channel.label}</span>
+                  <span class="mix-toggles">
+                    <button type="button" class="mix-btn" aria-pressed={mine.mute} aria-label={`Mute ${channel.label}`} onclick={() => setChannel(channel.id, { mute: !mine.mute })}>M</button>
+                    <button type="button" class="mix-btn" aria-pressed={mine.solo} aria-label={`Solo ${channel.label}`} onclick={() => setChannel(channel.id, { solo: !mine.solo })}>S</button>
+                  </span>
+                  <input
+                    class="mix-volume"
+                    type="range"
+                    min="0"
+                    max="1"
+                    step="0.05"
+                    aria-label={`Volume of ${channel.label}`}
+                    value={mine.volume}
+                    oninput={(event) => setChannel(channel.id, { volume: Number((event.currentTarget as HTMLInputElement).value) })}
+                  />
+                  <select
+                    class="mix-sound"
+                    aria-label={`Sound of ${channel.label}`}
+                    value={mine.sound}
+                    onchange={(event) => setChannel(channel.id, { sound: (event.currentTarget as HTMLSelectElement).value as ChannelMix['sound'] })}
+                  >
+                    {#each SOUNDS as sound (sound.id)}
+                      <option value={sound.id}>{sound.label}</option>
+                    {/each}
+                  </select>
+                </li>
+              {/if}
+            {/each}
+          </ul>
+        </RailPanel>
+      {/if}
+
       <RailPanel title="Export" open plain>
+        {#snippet info()}
+          {#if format === 'pdf'}
+            <p>The printable page, at the chosen paper and face (<code>export --pdf</code>).</p>
+          {:else if format === 'svg'}
+            <p>The browser's own drawing as SVG, one file per page (<code>export --svg</code>). Pick the page above.</p>
+          {:else if format === 'midi'}
+            <p>A Standard MIDI File (<code>export --midi</code>): the melody and the comped chords, repeats unfolded and ties joined. Like MusicXML it ignores paper and face.</p>
+          {:else if format === 'musicxml'}
+            <p>MusicXML is a codec at the edges (ADR-0004) — lossy in known ways, and it ignores the paper and face, which are page choices. A transposing part exports transposed.</p>
+          {/if}
+        {/snippet}
         <SegmentedControl
           label="Export format"
           options={FORMATS.map((f) => f.value)}
@@ -2193,10 +2515,12 @@
           display={(value) => FORMATS.find((f) => f.value === value)?.label ?? value}
           onselect={(chosen) => (format = chosen)}
         />
-        <a class="export" href={exportUrl(score.id, { format, paper, font, instrument, pageNumbers, blankStaves, written: written && hasTransposingPart, barNumbers, page: Math.min(svgPage, pages.length) })} download>
+        <a class="export" href={exportUrl(score.id, { format, paper, font, instrument, ...(view === null ? {} : { view: view.name }), pageNumbers, blankStaves, written: written && hasTransposingPart, barNumbers, page: Math.min(svgPage, pages.length) })} download>
           Export {editable
             ? formatLabel
-            : `${INSTRUMENTS.find((o) => o.value === instrument)?.label} part`}
+            : view !== null
+              ? `${view.name} part`
+              : `${INSTRUMENTS.find((o) => o.value === instrument)?.label} part`}
         </a>
         {#if format === 'svg' && pages.length > 1}
           <!-- One SVG per page, like `export --svg`: say which page the link downloads rather than silently giving page 1. -->
@@ -2217,23 +2541,6 @@
           <span class="u-path">{route.path}</span>
           <span class="u-q">{route.query}</span>
         </p>
-        {#if format === 'svg'}
-          <p class="control-note">
-            The browser's own drawing as SVG, one file per page (<code>export --svg</code>). Pick the page above.
-          </p>
-        {/if}
-        {#if format === 'midi'}
-          <p class="control-note">
-            A Standard MIDI File (<code>export --midi</code>): the melody and the comped chords, repeats unfolded and
-            ties joined. Like MusicXML it ignores paper and face.
-          </p>
-        {/if}
-        {#if format === 'musicxml'}
-          <p class="control-note">
-            MusicXML is a codec at the edges (ADR-0004) — lossy in known ways, and it ignores the
-            paper and face, which are page choices. A transposing part exports transposed.
-          </p>
-        {/if}
       </RailPanel>
     </div>
     </aside>
@@ -2254,7 +2561,7 @@
               {pages.length} {pages.length === 1 ? 'page' : 'pages'}
               {#if multiLane}· <span class="lane-status" data-testid="active-lane">{laneLabel(score, activeLane)}</span>{/if}
               {#if clipNote !== null}· <span class="lane-status" data-testid="clip-note">{clipNote}</span>{/if}
-              {#if !editable}· <span class="part-flag">{INSTRUMENTS.find((o) => o.value === instrument)?.label} part</span>{/if}
+              {#if !editable}· <span class="part-flag">{view !== null ? view.name : INSTRUMENTS.find((o) => o.value === instrument)?.label} part</span>{/if}
             </span>
             {#if editable}
               <button
@@ -2382,6 +2689,10 @@
             hoverItem={hoverItem}
             onselect={handleSheetClick}
             onhover={handleSheetHover}
+            ondragstart={handleDragStart}
+            ondragmove={handleDragMove}
+            ondragend={handleDragEnd}
+            {dragPreview}
           />
         </div>
       </div>
@@ -2430,6 +2741,7 @@
     padding: 22px 22px 12px;
   }
   .rail > .rail-selected {
+    position: relative;
     border-top: 0;
     flex: none;
     max-height: 60%;
@@ -2437,6 +2749,39 @@
     padding: 12px 22px 16px;
     background: var(--panel-2);
     border-bottom: 1px solid var(--rule);
+  }
+  .rail-group {
+    margin: 14px 0 -4px;
+    font-family: var(--serif);
+    font-size: 17px;
+    font-weight: 400;
+    color: var(--ink);
+  }
+  .quote {
+    position: absolute;
+    top: 9px;
+    right: 22px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .quote-btn {
+    font: inherit;
+    font-size: 11px;
+    padding: 3px 9px;
+    border: 1px solid var(--rule);
+    border-radius: 5px;
+    background: transparent;
+    color: var(--ink-soft);
+    cursor: pointer;
+  }
+  .quote-btn:hover {
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+  .quote-btn:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
   }
   .rail-scroll {
     flex: 1 1 auto;
@@ -2469,25 +2814,23 @@
   }
 
   .facts {
-    display: grid;
-    grid-template-columns: 62px 1fr;
-    gap: 5px 12px;
-    font-size: 12px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 12.5px;
     font-variant-numeric: tabular-nums;
   }
-  .facts dt {
-    color: var(--ink-faint);
-    letter-spacing: 0.06em;
-    text-transform: lowercase;
-  }
-  .facts dd {
+  .facts-line {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 12px;
     margin: 0;
     color: var(--ink);
   }
-  .facts dd.id {
-    font-size: 11px;
-    color: var(--ink-soft);
-    word-break: break-all;
+  .facts-line span + span::before {
+    content: '·';
+    margin-right: 12px;
+    color: var(--ink-faint);
   }
 
   .group {
@@ -2505,11 +2848,6 @@
 
   /* the review block carries what the engraving cannot say, in the same words
      `sbscore show` prints (ADR-0009) */
-  .review-ok {
-    color: var(--ink-soft);
-    font-size: 12px;
-    margin: 0;
-  }
   .review-flag {
     background: var(--flag-wash);
     border-left: 2px solid var(--flag);
@@ -2532,6 +2870,9 @@
   /* An advisory, not a flag: muted, no alarm wash, and separated from the flag block above so it
      reads as a suggestion about layout rather than something that needs fixing (ADR-0013/0019). */
   .review-advisory {
+    display: flex;
+    align-items: center;
+    gap: 8px;
     margin: 8px 0 0;
     color: var(--ink-soft);
     font-size: 12px;
@@ -2543,10 +2884,16 @@
     color: var(--ink-faint);
     line-height: 1.6;
     margin: 0;
+    margin-right: auto;
+  }
+  .empty-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
   }
 
   .add-bar {
-    margin-top: 10px;
+    margin: 0;
     font: inherit;
     font-size: 12.5px;
     border-radius: 6px;
@@ -2609,6 +2956,12 @@
     gap: 8px;
   }
   .key-select,
+  .part-views {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 8px;
+  }
   .part-select {
     flex: 1;
     min-width: 0;
@@ -2822,6 +3175,59 @@
     font-size: 11px;
     color: var(--ink-faint);
     letter-spacing: 0.05em;
+  }
+  .mixer {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .mix-row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    grid-template-areas: 'name toggles' 'volume volume' 'sound sound';
+    gap: 4px 8px;
+    align-items: center;
+  }
+  .mix-name {
+    grid-area: name;
+    font-size: 13px;
+    color: var(--ink);
+  }
+  .mix-toggles {
+    grid-area: toggles;
+    display: flex;
+    gap: 3px;
+  }
+  .mix-btn {
+    width: 24px;
+    height: 22px;
+    padding: 0;
+    font: inherit;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--ink-soft);
+    background: none;
+    border: 1px solid var(--rule);
+    border-radius: 3px;
+    cursor: pointer;
+  }
+  .mix-btn[aria-pressed='true'] {
+    color: var(--paper);
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+  .mix-volume {
+    grid-area: volume;
+    width: 100%;
+    accent-color: var(--accent);
+  }
+  .mix-sound {
+    grid-area: sound;
+    font: inherit;
+    font-size: 12px;
   }
   .play-btn {
     background: none;

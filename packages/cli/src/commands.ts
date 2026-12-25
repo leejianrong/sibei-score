@@ -94,7 +94,7 @@ const USAGE = `sbscore — a jazz lead sheet, from the command line
               [--blank-staves]   fill the rest of the last PDF page with empty staves
               [--written]   write each transposing part at its own written pitch (the print is concert by default)
               [--no-bar-numbers]   leave the bar numbers off the PDF (they head each line by default)
-              [--for bb-trumpet|bb-tenor|eb-alto|eb-bari|f-horn]
+              [--for bb-trumpet|bb-tenor|eb-alto|eb-bari|f-horn] [--view "Alto sax"]   a saved part view (partview set): its instrument and bars to a line
   sbscore rm <id>
   sbscore import <file>...                 OMR a photo/scan into a new chart (a draft to correct)
   sbscore import FILE.musicxml|.xml|.mxl   a MusicXML file into an editable draft (no worker; --musicxml forces it)
@@ -114,15 +114,16 @@ const USAGE = `sbscore — a jazz lead sheet, from the command line
               [--signature-policy every|first|page] [--bars-per-system N]   bars to a line (1-8, default 4)
               [--footer TEXT] [--footer-pages first|last|all]   page footer: copyright / credit (\\n = new line)
               [--tempo 4=120]   metronome mark above the first bar (4., 2, 8 units; empty removes it)
-              [--chord-style standard|dash|words|real-book]   how chords print: Δ/m7, -7, maj/min, MA7/MI7
+              [--chord-style standard|dash|words|real-book|nashville|roman]   how chords print: Δ/m7, -7, maj/min, MA7/MI7, 1/2m7, I/ii7
               [--layout lead-sheet|score]   how systems break: the four-bar grid, or by width (a score of several staves)
               [--instrument-names on|off]   print each part's name at the left of its staves (short names after the first system)
+              [--chord-diagrams on|off]   a guitar chord diagram over each chord symbol that has one
   sbscore page set <id> [--margins MM] [--margin-top|--margin-right|--margin-bottom|--margin-left MM]
               [--staff-size MM] [--system-gap MM]   page setup in millimetres; an empty value restores the default
-  sbscore note add <id> <address> --pitch Eb5 --dur 8 [--accidental auto|show|hide|paren] [--spell] [--artic staccato,accent,marcato]
+  sbscore note add <id> <address> --pitch Eb5 --dur 8 [--accidental auto|show|hide|paren] [--spell] [--artic staccato,accent,marcato,scoop,plop,fall,doit]
   sbscore note add <id> <address> --drum snare --dur 8 [--head x|diamond|circle-x|normal]   a drum, on a percussion staff
   sbscore note set <id> <address> [--pitch Eb5] [--dur 8] [--tie start|stop|both|none] [--accidental auto|show|hide|paren] [--spell|--unspell]
-              [--artic staccato,accent,marcato|none]   marks over or under the head, by stem
+              [--artic staccato,accent,marcato,scoop,plop,fall,doit|none]   marks by the head (stacked) or beside it (jazz)
               [--drum NAME|none] [--head x|diamond|circle-x|normal|default]   a drum, on a percussion staff
   sbscore note rm  <id> <address>   (bar3.n2.Eb5 names one pitch of a chord; note add onto a held onset stacks a chord)
   sbscore note move <id> <address> --to s2[.v1]   re-home a note, chord or one pitch (bar3.n2.E4) on another staff, same time
@@ -134,11 +135,14 @@ const USAGE = `sbscore — a jazz lead sheet, from the command line
   sbscore chord fill <id> 5-8 --pattern "Cm7 | Fm7 | Dm7b5 G7"   a pattern of bars cycled over a range
   sbscore text set <id> <address> --text '(unis.)' [--until bar8]   a text direction above the staff; --until adds a dashed line to bar 8's end
   sbscore text rm  <id> <address|annotation-id>
+  sbscore nudge <id> <address|id> --dx 1.5 --dy -1 [--object text]   move a chord (or with --object text a text direction) by hand, in staff spaces; 0 0 puts it back
   sbscore transpose <id> --to Eb           change the concert key (ADR-0016)
   sbscore bar add <id> [--after <bar>] [--count N]   add empty bars (default: at the end); later bars renumber
   sbscore bar rm  <id> <bar>               remove an empty bar; later bars renumber
   sbscore part add <id> [--name Piano] [--short-name Pno.] [--instrument 0|none] [--transposition -2] [--staff-type standard|percussion|tab] [--clef bass]
   sbscore part rm  <id> <p2> [--force]     a part holding music is refused unless --force
+  sbscore partview set <id> --name "Alto sax" [--instrument eb-alto] [--bars-per-line 8|none]   save a part: instrument and layout of its own
+  sbscore partview rm  <id> --name "Alto sax"
   sbscore staff add <id> [<p1>] [--type standard|percussion|tab] [--clef treble|bass|alto|tenor|percussion]   (default: the last part)
   sbscore staff rm  <id> <s2> [--force]
   sbscore voice add <id> [<s2>]            the next free voice of a staff, 2 to 4 (omit <s2> when there is one staff)
@@ -350,6 +354,10 @@ async function dispatch(flags: Flags, options: RunOptions, json: boolean): Promi
       return chord(flags, client, io, json);
     case 'text':
       return text(flags, client, io, json);
+    case 'partview':
+      return partview(flags, client, io, json);
+    case 'nudge':
+      return nudge(flags, client, io, json);
     case 'transpose':
       return transpose(flags, client, io, json);
     case 'bar':
@@ -594,6 +602,9 @@ async function exportScore(
   // paper and face, the server judges the name and 422s an unknown one; the CLI just forwards it.
   const instrument = flags.options.get('for');
   if (instrument !== undefined) query.instrument = instrument;
+  // `--view "Alto sax"` prints a saved part view (SIB2-314): its own instrument and bars to a line. The server judges the name.
+  const view = flags.options.get('view');
+  if (view !== undefined) query.view = view;
   // Page numbers (SIB2-171): bare `--page-numbers` is top-right; `--page-numbers=bottom-center` names a place.
   // `--page-numbers=none` is spelled out too. The server judges every value.
   const numbers = flags.options.get('page-numbers') ?? (flags.switches.has('page-numbers') ? 'top-right' : undefined);
@@ -1092,6 +1103,14 @@ async function meta(flags: Flags, client: Client, io: Io, json: boolean): Promis
     }
     payload.showInstrumentNames = showNames === 'on';
   }
+  // `--chord-diagrams on|off` draws a guitar chord diagram over each chord symbol that has one (SIB2-311).
+  const diagrams = flags.options.get('chord-diagrams');
+  if (diagrams !== undefined) {
+    if (diagrams !== 'on' && diagrams !== 'off') {
+      throw new CliError(EXIT.usage, 'usage', `--chord-diagrams takes on or off, not ${JSON.stringify(diagrams)}`);
+    }
+    payload.chordDiagrams = diagrams === 'on';
+  }
   if (Object.keys(payload).length === 0) {
     throw new CliError(
       EXIT.usage,
@@ -1334,6 +1353,64 @@ async function text(flags: Flags, client: Client, io: Io, json: boolean): Promis
     return submit(flags, client, io, json, id, [{ type: 'text.rm', target } as Operation]);
   }
   throw new CliError(EXIT.usage, 'usage', 'text takes set or rm');
+}
+
+/**
+ * `sbscore partview set <id> --name "Alto sax" --instrument eb-alto --bars-per-line 8` and `partview rm <id> --name ...`
+ * (SIB2-314): a saved part, the render-time part of `export --for` given a name and a layout of its own. An upsert by
+ * name; leaving a flag out keeps what the view had and `--bars-per-line none` returns that part to the chart's own
+ * setting. The server judges the instrument and the range. Print one with `export <id> --view "Alto sax"`.
+ */
+async function partview(flags: Flags, client: Client, io: Io, json: boolean): Promise<ExitCode> {
+  const sub = flags.positional[1] ?? '';
+  const id = requiredPositional(flags, 2, 'a score id', `partview ${sub}`);
+  const name = required(flags, 'name', `partview ${sub}`);
+  if (sub === 'set') {
+    const payload: { name: string; instrument?: string; barsPerSystem?: number | null } = { name };
+    const instrument = flags.options.get('instrument');
+    if (instrument !== undefined) payload.instrument = instrument;
+    const perLine = flags.options.get('bars-per-line');
+    if (perLine !== undefined) {
+      if (perLine === 'none' || perLine === '') payload.barsPerSystem = null;
+      else {
+        const count = Number(perLine);
+        if (!Number.isInteger(count)) throw new CliError(EXIT.usage, 'usage', `--bars-per-line takes a whole number or none, not ${JSON.stringify(perLine)}`);
+        payload.barsPerSystem = count;
+      }
+    }
+    return submit(flags, client, io, json, id, [{ type: 'partview.set', payload } as Operation]);
+  }
+  if (sub === 'rm') {
+    return submit(flags, client, io, json, id, [{ type: 'partview.rm', payload: { name } } as Operation]);
+  }
+  throw new CliError(EXIT.usage, 'usage', 'partview takes set or rm');
+}
+
+/**
+ * `sbscore nudge <id> bar3.beat1 --dx 1.5 --dy -1` (SIB2-313): move a chord symbol by hand from where layout put it, in
+ * staff spaces (right and down positive). `--object text` means the text direction at that beat; an id (`chord-7`,
+ * `annotation-3`) names its own. The offset is absolute, so `--dx 0 --dy 0` puts it back, and either flag alone keeps
+ * the other at 0.
+ */
+async function nudge(flags: Flags, client: Client, io: Io, json: boolean): Promise<ExitCode> {
+  const id = requiredPositional(flags, 1, 'a score id', 'nudge');
+  const target = requiredPositional(flags, 2, 'a chord address or id', 'nudge');
+  const amount = (name: string): number => {
+    const raw = flags.options.get(name);
+    if (raw === undefined) return 0;
+    const value = Number(raw);
+    if (raw.trim() === '' || !Number.isFinite(value)) {
+      throw new CliError(EXIT.usage, 'usage', `--${name} takes a number of staff spaces such as 1.5 or -2, not ${JSON.stringify(raw)}`);
+    }
+    return value;
+  };
+  const payload: { dx: number; dy: number; object?: 'chord' | 'text' } = { dx: amount('dx'), dy: amount('dy') };
+  const object = flags.options.get('object');
+  if (object !== undefined) {
+    if (object !== 'chord' && object !== 'text') throw new CliError(EXIT.usage, 'usage', '--object is chord or text');
+    payload.object = object;
+  }
+  return submit(flags, client, io, json, id, [{ type: 'nudge.set', target, payload } as Operation]);
 }
 
 /**

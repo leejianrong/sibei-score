@@ -135,9 +135,9 @@ export interface Note {
    */
   lyrics?: Lyric[];
   /**
-   * Staccato, accent and marcato marks on this note (SIB2-179), in `ARTICULATIONS` order and without repeats.
-   * Optional-and-absent when there are none, so no stored document changes shape (ADR-0028). Jazz
-   * articulations (fall, doit, scoop) are not modelled.
+   * Staccato, accent and marcato marks (SIB2-179) and the jazz scoop, plop, fall and doit (SIB2-309) on this
+   * note, in `ARTICULATIONS` order and without repeats. Optional-and-absent when there are none, so no stored
+   * document changes shape (ADR-0028).
    */
   articulations?: Articulation[];
   /**
@@ -227,10 +227,19 @@ export interface Lyric {
   extend?: true;
 }
 
-export type Articulation = 'staccato' | 'accent' | 'marcato';
+export type Articulation = 'staccato' | 'accent' | 'marcato' | 'scoop' | 'plop' | 'fall' | 'doit';
 
-/** In the order they stack away from the notehead: staccato nearest, marcato furthest. */
-export const ARTICULATIONS: readonly Articulation[] = ['staccato', 'accent', 'marcato'];
+/** The marks that stack over or under the notehead, in the order they stack: staccato nearest, marcato furthest. */
+export const STACKED_ARTICULATIONS: readonly Articulation[] = ['staccato', 'accent', 'marcato'];
+
+/**
+ * The jazz articulations (SIB2-309) that sit beside the head instead: a scoop or plop leads into the note (left),
+ * a fall or doit leaves it (right). They take no room above or below, and several can share a note.
+ */
+export const SIDE_ARTICULATIONS: readonly Articulation[] = ['scoop', 'plop', 'fall', 'doit'];
+
+/** Every articulation, stacked marks first; a note's list is kept in this order. */
+export const ARTICULATIONS: readonly Articulation[] = [...STACKED_ARTICULATIONS, ...SIDE_ARTICULATIONS];
 
 /** A first-class object, not an implied gap — metric validity depends on it (ADR-0013). */
 export interface Rest {
@@ -263,10 +272,25 @@ export interface Tuplet {
  * input: unparseable text is kept and flagged, never rejected (ADR-0012). Parsing to
  * structure arrives with the `music` package in V5.
  */
+/**
+ * A by-hand move of a chord symbol or text direction from where layout put it (SIB2-313), in staff spaces: `dx` to the
+ * right, `dy` downward (SVG's y). Optional-and-absent, so no stored document changes (ADR-0028); `nudge.set` with 0, 0
+ * removes it. It rides on the object, so it survives re-layout, a changed bar width and a transposed render.
+ */
+export interface Nudge {
+  dx: number;
+  dy: number;
+}
+
+/** The furthest a nudge may move an object, in staff spaces: far enough to clear a crowded bar, never off the page. */
+export const NUDGE_LIMIT = 30;
+
 export interface Chord {
   id: Id;
   onset: number;
   text: string;
+  /** Moved by hand from its laid-out place (SIB2-313). */
+  nudge?: Nudge;
   /**
    * An explicit spelling that survives transposition (ADR-0017), the chord counterpart of a note's
    * `spellingPinned`. When set, the root (and any slash bass) keep their spelled interval under
@@ -284,6 +308,8 @@ export interface Annotation {
   id: Id;
   onset: number;
   text: string;
+  /** Moved by hand from its laid-out place (SIB2-313). */
+  nudge?: Nudge;
   confidence: Confidence;
   review: Review;
   /**
@@ -450,6 +476,22 @@ export const LINE_BREAKS: readonly LineBreak[] = ['after', 'join'];
 export const MIN_BARS_PER_SYSTEM = 1;
 export const MAX_BARS_PER_SYSTEM = 8;
 
+/**
+ * A saved part view (SIB2-314): a named way of printing the same chart for one player, with its own instrument and its
+ * own bars to a line. It is the render-time part (ADR-0016) given a name and a layout, kept in `meta.partViews`; the
+ * chart's notes are never copied, so editing the chart edits every part. `instrument` is one of `PART_INSTRUMENTS`
+ * (`concert` for a part that only differs in layout), held as a string here because `model` cannot import `music`.
+ */
+export interface PartView {
+  name: string;
+  instrument: string;
+  /** Bars to a line for this part, 1 to 8; absent keeps the chart's own setting. */
+  barsPerSystem?: number;
+}
+
+export const MAX_PART_VIEWS = 12;
+export const MAX_PART_VIEW_NAME = 40;
+
 // ---------------------------------------------------------------------------
 // Structure and the score itself
 // ---------------------------------------------------------------------------
@@ -521,6 +563,14 @@ export interface ScoreMeta {
    * chart made before it renders byte-identically (ADR-0028, no migration).
    */
   showInstrumentNames?: boolean;
+  /** Saved part views (SIB2-314). Optional-and-absent, so no migration (ADR-0028). */
+  partViews?: PartView[];
+  /**
+   * Draw a guitar chord diagram over each chord symbol that has one (SIB2-311). Optional-and-absent like
+   * `showInstrumentNames`: absent (or false) reserves no room and draws nothing, so every chart made before it renders
+   * byte-identically (ADR-0028, no migration). The fingering is derived from the chord text, never stored.
+   */
+  chordDiagrams?: boolean;
   /**
    * Page setup (SIB2-287): margins, staff size and the gap between systems, in millimetres. Every field is optional and an
    * absent field keeps the layout's own default, so a chart with no `page` renders exactly as it always has (ADR-0028,
@@ -578,9 +628,9 @@ export type SignaturePolicy = 'every' | 'first' | 'page';
 export const SIGNATURE_POLICIES: readonly SignaturePolicy[] = ['every', 'first', 'page'];
 
 /** The named chord symbologies. `standard` is the default and is stored as absence. */
-export type ChordStylePreset = 'standard' | 'dash' | 'words' | 'real-book';
+export type ChordStylePreset = 'standard' | 'dash' | 'words' | 'real-book' | 'nashville' | 'roman';
 
-export const CHORD_STYLE_PRESETS: readonly ChordStylePreset[] = ['standard', 'dash', 'words', 'real-book'];
+export const CHORD_STYLE_PRESETS: readonly ChordStylePreset[] = ['standard', 'dash', 'words', 'real-book', 'nashville', 'roman'];
 
 /** Which pages carry the footer. `all` is the default a plain `--footer` means. */
 export type FooterPages = 'first' | 'last' | 'all';
