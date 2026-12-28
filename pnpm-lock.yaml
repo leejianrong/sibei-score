@@ -57,8 +57,8 @@ importers:
         specifier: 26.1.0
         version: 26.1.0
       opentype.js:
-        specifier: ^2.0.0
-        version: 2.0.0
+        specifier: ^2.0.2
+        version: 2.0.2
       playwright:
         specifier: 1.66.0
         version: 1.66.0
@@ -1123,8 +1123,8 @@ packages:
     resolution: {integrity: sha512-5vvB5+W7ePv+p3uqxi+RcW1XAzLW0/hxt3/4X4Lc4qHudzOhmBiBwOY6DRob4WnanAEGvNcLjF+KNOufrUoEQw==}
     engines: {node: '>=12.20.0'}
 
-  opentype.js@2.0.0:
-    resolution: {integrity: sha512-kCyjv6xdDY1W/jLWZ/L3QhhTlKUqDZMQ5+Jdlw12b3dXkKNpYBqqlMMj0YDQPShWFTMwgZI1hG14kN3XUDSg/A==}
+  opentype.js@2.0.2:
+    resolution: {integrity: sha512-LliKRkSHBh8+muxnIv+d+C09WDH8KOJWttdsbRDpekgfSet0KkhbVVFPci+W8D+ijV52VhPvTipL+6FuYL0F+w==}
     hasBin: true
 
   parse5@7.3.0:
@@ -2146,7 +2146,7 @@ snapshots:
 
   obug@3.0.0: {}
 
-  opentype.js@2.0.0: {}
+  opentype.js@2.0.2: {}
 
   parse5@7.3.0:
     dependencies:
