@@ -15,6 +15,9 @@ afterAll(async () => {
 
 describe('library sort and hint (SIB2-271)', () => {
   it('sorts by recent or title, remembers the choice, and drops the terminal hint', async () => {
+    // Filter and sort appear once a library is long enough to need them (SIB2-333).
+    for (const id of ['b1', 'b2', 'b3', 'b4']) stack.cli(['new', '--id', id, '--title', `Filler ${id}`, '--bars', '4']);
+    await new Promise((resolve) => setTimeout(resolve, 50));
     stack.cli(['new', '--id', 'aardvark', '--title', 'Aardvark', '--bars', '4']);
     await new Promise((resolve) => setTimeout(resolve, 50));
     stack.cli(['new', '--id', 'zebra', '--title', 'Zebra', '--bars', '4']);
@@ -22,7 +25,8 @@ describe('library sort and hint (SIB2-271)', () => {
     try {
       await page.goto(`${stack.uiUrl}/`, { waitUntil: 'domcontentloaded' });
       await page.waitForSelector('.row');
-      const names = (): Promise<string[]> => page.locator('.row .row-name > span:first-child').allInnerTexts();
+      const names = async (): Promise<string[]> =>
+        (await page.locator('.row .row-name > span:first-child').allInnerTexts()).filter((name) => name === 'Aardvark' || name === 'Zebra');
       expect(await names()).toEqual(['Zebra', 'Aardvark']);
 
       await page.getByLabel('Sort charts').selectOption('title');
