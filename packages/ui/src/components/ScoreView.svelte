@@ -51,7 +51,7 @@
   import type { Point } from '../lib/hit-test.js';
   import { dragOps, dragWords, planDrag } from '../lib/drag.js';
   import type { DragPlan } from '../lib/drag.js';
-  import { beatSlotAt, chordAt, pageChordBoxes } from '../lib/chord-hit.js';
+  import { beatSlotAt, beatSlotFor, chordAt, pageChordBoxes } from '../lib/chord-hit.js';
   import type { ChordBox } from '../lib/chord-hit.js';
   import { barAt, barBoxFor, pageBarBoxes } from '../lib/bar-hit.js';
   import { playbackPlan } from '@sibei/music';
@@ -461,6 +461,8 @@
   // fresh by `chordId` on every render (like the note path), so paper/face changes and live updates
   // move it with the ink. In add mode there is no chord yet, so its target box is the beat slot the
   // click resolved to, carried until Save turns it into a real chord.
+  /** Chord entry (SIB2-326): on, the chord field walks beat to beat; any deselect ends it. */
+  let chordMode = $state(false);
   let chordSel = $state<{
     pageIndex: number;
     mode: 'add' | 'edit';
@@ -987,6 +989,7 @@
   }
 
   function deselect(): void {
+    chordMode = false;
     selectedId = null;
     selectedPage = null;
     rangeId = null;
@@ -1466,6 +1469,66 @@
     await runOps([{ type: 'chord.set', target: chordSel.addr, payload: { text, spellingPinned } }]);
   }
 
+  /** Put the chord field on a beat: the chord already there, or an empty slot. False when the bar is not on a page. */
+  function goToChordSlot(barNumber: number, beat: number): boolean {
+    if (score === null) return false;
+    for (let pageIndex = 0; pageIndex < pages.length; pageIndex++) {
+      const layoutPage = pages[pageIndex]!.layout;
+      const slot = beatSlotFor(layoutPage, barNumber, beat, score.meta.time);
+      if (slot === null) continue;
+      const existing = pageChordBoxes(layoutPage, musicFont).find((box) => !box.plain && box.barNumber === barNumber && box.beat === beat);
+      if (existing !== undefined) selectChord(pageIndex, 'edit', existing.chordId, existing.addr, barNumber, beat, existing.text, existing);
+      else selectChord(pageIndex, 'add', null, slot.addr, barNumber, beat, '', slot);
+      return true;
+    }
+    return false;
+  }
+
+  /** Open chord entry at the selected chord, bar or note, else the first bar (beat 1 of it). */
+  function startChordEntry(): void {
+    if (score === null || !editable || noteInput !== null) return;
+    const bar = chordSel?.barNumber ?? barSel?.barNumber ?? located?.barNumber ?? 1;
+    const beat = chordSel?.beat ?? 1;
+    deselect();
+    if (goToChordSlot(bar, beat)) {
+      chordMode = true;
+      announce('Chord entry');
+    }
+  }
+
+  function stopChordEntry(): void {
+    deselect();
+    announce('Chord entry ended');
+  }
+
+  /**
+   * Space or Tab in the chord field (`step` 1) or Shift+Tab (`-1`): write what was typed, if anything new,
+   * and move to the next beat (the first of the next bar after the last). Past either end it stops.
+   */
+  async function handleChordAdvance(text: string, spellingPinned: boolean, step: 1 | -1): Promise<void> {
+    if (score === null || chordSel === null) return;
+    const { barNumber, beat } = chordSel;
+    if (text !== '' && text !== chordSel.seedText) {
+      const ok = await runOps([{ type: 'chord.set', target: chordSel.addr, payload: { text, spellingPinned } }], true);
+      if (!ok) return;
+    }
+    const beats = score.meta.time.beats;
+    let nextBar = barNumber;
+    let nextBeat = beat + step;
+    if (nextBeat > beats) {
+      nextBar += 1;
+      nextBeat = 1;
+    } else if (nextBeat < 1) {
+      nextBar -= 1;
+      nextBeat = beats;
+    }
+    if (nextBar < 1 || nextBar > score.bars.length || !goToChordSlot(nextBar, nextBeat)) {
+      stopChordEntry();
+      return;
+    }
+    chordMode = true;
+  }
+
   /**
    * Transpose the whole chart into a new concert key (V6e, ADR-0016). Unlike Face, Paper and Part —
    * which only change what is drawn — this is a **mutation**: it posts a `transpose` op to the one
@@ -1736,6 +1799,11 @@
         event?.preventDefault();
         startNoteInput();
         return;
+      case 'chord-entry':
+        event?.preventDefault();
+        if (chordMode) stopChordEntry();
+        else startChordEntry();
+        return;
       case 'select-all':
         event?.preventDefault();
         selectAllInStaff();
@@ -1937,6 +2005,8 @@
               {saving}
               error={saveError}
               onsave={handleChordSave}
+              onadvance={handleChordAdvance}
+              entry={chordMode}
               onremove={handleChordRemove}
               onnudge={handleChordNudge}
               ondeselect={deselect}
@@ -2572,6 +2642,14 @@
                 onclick={() => (noteInput === null ? startNoteInput() : stopNoteInput())}
               >
                 Note input
+              </button>
+              <button
+                type="button"
+                class="stage-toggle"
+                aria-pressed={chordMode}
+                onclick={() => (chordMode ? stopChordEntry() : startChordEntry())}
+              >
+                Chords
               </button>
             {/if}
             <button type="button" class="stage-toggle" aria-label="Keyboard shortcuts" onclick={() => (showShortcuts = true)}>?</button>
