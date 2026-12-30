@@ -65,6 +65,7 @@ export const RAIL_PANELS: readonly string[] = [
   'Transposing parts',
   'Part',
   'Mixer',
+  'Settings',
   'Export',
 ];
 
@@ -127,6 +128,7 @@ const OPS: Command[] = [
   panel('Save a part view', 'Part', ['partview.set', 'partview.rm'], 'saved part view name bars per line layout export instrument'),
   panel('Transposing parts', 'Transposing parts', [], 'concert pitch written'),
   panel('Mute, solo or change the sound of a part', 'Mixer', [], 'playback volume sound instrument listen balance'),
+  panel('Open settings', 'Settings', [], 'setup page chart options preferences'),
   panel('Export as PDF or MusicXML', 'Export', [], 'print download save musicxml midi'),
 ];
 

@@ -151,6 +151,7 @@
   let fitting = $state(true);
   let stageWidth = $state(0);
   let railHidden = $state(false);
+  let exportMenu = $state<HTMLDetailsElement | null>(null);
   const STAGE_PAD = 68;
   const SHEET_GUTTER = 44;
   const fitZoom = $derived(
@@ -2214,6 +2215,8 @@
         </div>
       {/if}
 
+      <!-- Everything that sets up the chart or its page lives behind one heading (SIB2-328): nothing here is needed to write a chart. -->
+      <RailPanel title="Settings" plain>
       <h2 class="rail-group">Chart</h2>
 
       <RailPanel title="Transpose">
@@ -2497,7 +2500,9 @@
         <label class="control-note"><input type="checkbox" bind:checked={blankStaves} /> Fill the rest of the last page with empty staves</label>
       </RailPanel>
 
-      <h2 class="rail-group">Parts and export</h2>
+      </RailPanel>
+
+      <h2 class="rail-group">Parts</h2>
 
       {#if hasTransposingPart}
         <RailPanel title="Transposing parts">
@@ -2597,47 +2602,6 @@
           </ul>
         </RailPanel>
       {/if}
-
-      <RailPanel title="Export" open plain>
-        {#snippet info()}
-          {#if format === 'pdf'}
-            <p>The printable page, at the chosen paper and face (<code>export --pdf</code>).</p>
-          {:else if format === 'svg'}
-            <p>The browser's own drawing as SVG, one file per page (<code>export --svg</code>). Pick the page above.</p>
-          {:else if format === 'midi'}
-            <p>A Standard MIDI File (<code>export --midi</code>): the melody and the comped chords, repeats unfolded and ties joined. Like MusicXML it ignores paper and face.</p>
-          {:else if format === 'musicxml'}
-            <p>MusicXML is a codec at the edges (ADR-0004) — lossy in known ways, and it ignores the paper and face, which are page choices. A transposing part exports transposed.</p>
-          {/if}
-        {/snippet}
-        <SegmentedControl
-          label="Export format"
-          options={FORMATS.map((f) => f.value)}
-          value={format}
-          display={(value) => FORMATS.find((f) => f.value === value)?.label ?? value}
-          onselect={(chosen) => (format = chosen)}
-        />
-        <a class="export" href={exportUrl(score.id, { format, paper, font, instrument, ...(view === null ? {} : { view: view.name }), pageNumbers, blankStaves, written: written && hasTransposingPart, barNumbers, page: Math.min(svgPage, pages.length) })} download>
-          Export {editable
-            ? formatLabel
-            : view !== null
-              ? `${view.name} part`
-              : `${INSTRUMENTS.find((o) => o.value === instrument)?.label} part`}
-        </a>
-        {#if format === 'svg' && pages.length > 1}
-          <!-- One SVG per page, like `export --svg`: say which page the link downloads rather than silently giving page 1. -->
-          <select
-            class="part-select"
-            aria-label="SVG page to export"
-            value={String(Math.min(svgPage, pages.length))}
-            onchange={(event) => (svgPage = Number((event.currentTarget as HTMLSelectElement).value))}
-          >
-            {#each pages as _, at (at)}
-              <option value={String(at + 1)}>Page {at + 1} of {pages.length}</option>
-            {/each}
-          </select>
-        {/if}
-      </RailPanel>
     </div>
     </aside>
 
@@ -2756,6 +2720,49 @@
                 {playing ? 'Stop' : 'Play'}
               </button>
             {/if}
+            <details class="export-menu" bind:this={exportMenu}>
+              <summary class="stage-toggle export-summary">Export</summary>
+              <div class="export-panel">
+                <span class="export-head"><span>Export</span><InfoTip label="About this export">
+          {#if format === 'pdf'}
+            <p>The printable page, at the chosen paper and face (<code>export --pdf</code>).</p>
+          {:else if format === 'svg'}
+            <p>The browser's own drawing as SVG, one file per page (<code>export --svg</code>). Pick the page above.</p>
+          {:else if format === 'midi'}
+            <p>A Standard MIDI File (<code>export --midi</code>): the melody and the comped chords, repeats unfolded and ties joined. Like MusicXML it ignores paper and face.</p>
+          {:else if format === 'musicxml'}
+            <p>MusicXML is a codec at the edges (ADR-0004) — lossy in known ways, and it ignores the paper and face, which are page choices. A transposing part exports transposed.</p>
+          {/if}
+        </InfoTip></span>
+                <SegmentedControl
+                  label="Export format"
+                  options={FORMATS.map((f) => f.value)}
+                  value={format}
+                  display={(value) => FORMATS.find((f) => f.value === value)?.label ?? value}
+                  onselect={(chosen) => (format = chosen)}
+                />
+                <a class="export" href={exportUrl(score.id, { format, paper, font, instrument, ...(view === null ? {} : { view: view.name }), pageNumbers, blankStaves, written: written && hasTransposingPart, barNumbers, page: Math.min(svgPage, pages.length) })} download>
+                  Export {editable
+                    ? formatLabel
+                    : view !== null
+                      ? `${view.name} part`
+                      : `${INSTRUMENTS.find((o) => o.value === instrument)?.label} part`}
+                </a>
+                {#if format === 'svg' && pages.length > 1}
+                  <!-- One SVG per page, like `export --svg`: say which page the link downloads rather than silently giving page 1. -->
+                  <select
+                    class="part-select"
+                    aria-label="SVG page to export"
+                    value={String(Math.min(svgPage, pages.length))}
+                    onchange={(event) => (svgPage = Number((event.currentTarget as HTMLSelectElement).value))}
+                  >
+                    {#each pages as _, at (at)}
+                      <option value={String(at + 1)}>Page {at + 1} of {pages.length}</option>
+                    {/each}
+                  </select>
+                {/if}
+              </div>
+            </details>
             <button type="button" class="stage-toggle rail-hide" aria-pressed={railHidden} onclick={() => (railHidden = !railHidden)}>
               {railHidden ? 'Show panel' : 'Hide panel'}
             </button>
@@ -3308,6 +3315,36 @@
     border-radius: 8px;
     box-shadow: var(--sheet-shadow);
     letter-spacing: normal;
+  }
+  .export-menu {
+    position: relative;
+  }
+  .export-summary {
+    list-style: none;
+  }
+  .export-summary::-webkit-details-marker {
+    display: none;
+  }
+  .export-panel {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 6px);
+    z-index: 30;
+    width: 260px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px;
+    background: var(--panel);
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+    box-shadow: 0 8px 22px rgb(0 0 0 / 14%);
+  }
+  .export-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-weight: 600;
   }
   .part-banner {
     display: flex;

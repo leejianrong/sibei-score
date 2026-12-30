@@ -17,9 +17,9 @@ describe('library sort and hint (SIB2-271)', () => {
   it('sorts by recent or title, remembers the choice, and drops the terminal hint', async () => {
     // Filter and sort appear once a library is long enough to need them (SIB2-333).
     for (const id of ['b1', 'b2', 'b3', 'b4']) stack.cli(['new', '--id', id, '--title', `Filler ${id}`, '--bars', '4']);
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await new Promise((resolve) => setTimeout(resolve, 1100)); // updatedAt has one-second resolution (SIB2-324)
     stack.cli(['new', '--id', 'aardvark', '--title', 'Aardvark', '--bars', '4']);
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await new Promise((resolve) => setTimeout(resolve, 1100));
     stack.cli(['new', '--id', 'zebra', '--title', 'Zebra', '--bars', '4']);
     const page = await stack.browser.newPage();
     try {

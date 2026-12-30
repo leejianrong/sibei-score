@@ -21,7 +21,10 @@ describe('the command registry', () => {
 
   it('lists exactly the rail panels the score view draws', () => {
     const source = readFileSync(new URL('../../packages/ui/src/components/ScoreView.svelte', import.meta.url), 'utf8');
+    // Export is the stage bar's menu (SIB2-328), reached by the palette like a panel, so it is not a <RailPanel> any more.
     const drawn = [...source.matchAll(/<RailPanel title="([^"]+)"/g)].map((match) => match[1]!);
+    expect(source).toContain('class="export-menu"');
+    drawn.push('Export');
     expect([...RAIL_PANELS].sort()).toEqual([...new Set(drawn)].sort());
     for (const command of COMMANDS) if (command.target.kind === 'panel') expect(RAIL_PANELS, command.id).toContain(command.target.panel);
   });
