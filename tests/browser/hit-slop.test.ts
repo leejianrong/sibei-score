@@ -37,8 +37,8 @@ describe('hit slop on a real sheet (SIB2-275)', () => {
       try {
         await page.goto(stack.scoreUrl(id), { waitUntil: 'domcontentloaded' });
         await page.waitForSelector('.sheet');
-        // The sheet now opens fitted to the window (SIB2-331), which is under 100% on a phone: step up to 100% first.
-        for (let guard = 0; guard < 12 && (await page.locator('.zoom .val').textContent())!.trim() !== '100%'; guard += 1) {
+        // The sheet now opens fitted to the window (SIB2-331), which is under 100% on a phone: step up to 100% or just over first (the zoom steps are 20).
+        for (let guard = 0; guard < 12 && Number.parseInt((await page.locator('.zoom .val').textContent())!) < 100; guard += 1) {
           await page.getByRole('button', { name: 'Zoom in' }).click();
         }
         for (const zoomOuts of [0, 2]) {

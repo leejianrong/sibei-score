@@ -410,10 +410,11 @@
   }
 
   @media (max-width: 900px) {
+    /* The width stays `--sheet-w`, which the score view sets from the zoom and, fitted, from the stage (SIB2-331, SIB2-340):
+       a `width: 100%` here made the sheet depend on its own container and never shrink. */
     .sheet-wrap,
     .turn {
       padding-left: 0;
-      width: 100%;
     }
     .gutter {
       position: static;
