@@ -147,6 +147,19 @@
     numberPosition === 'none' ? null : { position: numberPosition, format: numberFormat, first: numberFirst },
   );
   let zoom = $state(100);
+  // Fit width (SIB2-331): by default the sheet is as wide as the stage allows, up to 100%, so a narrow window never clips it.
+  // A manual zoom step turns it off; Fit turns it back on. The stage's own width is measured, never the sheet's text (ADR-0015).
+  let fitting = $state(true);
+  let stageWidth = $state(0);
+  let railHidden = $state(false);
+  const STAGE_PAD = 68;
+  const SHEET_GUTTER = 44;
+  const fitZoom = $derived(
+    stageWidth <= 0 ? 100 : Math.min(100, Math.max(ZOOM_MIN, Math.floor(((stageWidth - STAGE_PAD - SHEET_GUTTER) / SHEET_WIDTH) * 100))),
+  );
+  $effect(() => {
+    if (fitting) zoom = fitZoom;
+  });
 
   // The retained source scan, for the split-pane review (V14b, ADR-0019). A chart that came from an
   // import has one or more source pages kept forever and shown beside the engraved result; a
@@ -985,6 +998,7 @@
   }
 
   function stepZoom(by: number): void {
+    fitting = false;
     zoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, zoom + by));
   }
 
@@ -1971,7 +1985,7 @@
   {:else if !streamUp}
     <ConnectionBanner title="Connection lost." detail="Reconnecting to the server. Edits will not save until it answers." />
   {/if}
-  <section class="score" class:rail-open={railOpen}>
+  <section class="score" class:rail-open={railOpen} class:rail-hidden={railHidden}>
     <aside class="rail" class:open={railOpen}>
       <button type="button" class="rail-toggle" aria-expanded={railOpen} onclick={() => (railOpen = !railOpen)}>
         <span class="grip" aria-hidden="true"></span>Controls
@@ -2625,7 +2639,7 @@
       {#if splitView && source !== null}
         <SourcePane jobId={source.jobId} imageCount={source.imageCount} />
       {/if}
-      <div class="stage" style="--sheet-w: {(SHEET_WIDTH * zoom) / 100}px">
+      <div class="stage" bind:clientWidth={stageWidth} style="--sheet-w: {(SHEET_WIDTH * zoom) / 100}px">
         <div class="stage-inner">
           <div class="stage-bar">
             <span>
@@ -2704,6 +2718,9 @@
                 {playing ? 'Stop' : 'Play'}
               </button>
             {/if}
+            <button type="button" class="stage-toggle rail-hide" aria-pressed={railHidden} onclick={() => (railHidden = !railHidden)}>
+              {railHidden ? 'Show panel' : 'Hide panel'}
+            </button>
             <div class="zoom" role="group" aria-label="Zoom">
               <button
                 aria-label="Zoom out"
@@ -2716,6 +2733,7 @@
                 disabled={zoom >= ZOOM_MAX}
                 onclick={() => stepZoom(ZOOM_STEP)}>+</button
               >
+              <button type="button" class="fit" aria-pressed={fitting} onclick={() => (fitting = true)}>Fit</button>
             </div>
           </div>
           {#if noteInput !== null && inputCtx !== null && score !== null}
@@ -2753,6 +2771,7 @@
               />
             </div>
           {/if}
+          <div class="sheet-scroll">
           <SheetStack
             {pages}
             title={displayTitle(score.meta.title)}
@@ -2773,6 +2792,7 @@
             ondragend={handleDragEnd}
             {dragPreview}
           />
+          </div>
         </div>
       </div>
     </div>
@@ -2794,6 +2814,15 @@
     min-height: calc(100vh - var(--top-h));
   }
 
+  .score.rail-hidden {
+    grid-template-columns: 1fr;
+  }
+  .score.rail-hidden .rail {
+    display: none;
+  }
+  .fit[aria-pressed='true'] {
+    color: var(--accent);
+  }
   .score {
     display: grid;
     grid-template-columns: var(--rail-w) 1fr;
@@ -3220,13 +3249,19 @@
     --sheet-w: 780px;
     padding: 34px 34px 110px;
     min-width: 0;
-    overflow-x: auto;
+    /* clip, not auto: a scroll container here would swallow the sticky bars (SIB2-331). A wide sheet scrolls in .sheet-scroll. */
+    overflow-x: clip;
   }
 
   .stage-inner {
-    width: fit-content;
-    min-width: 100%;
+    width: 100%;
     margin-inline: auto;
+  }
+  .sheet-scroll {
+    overflow-x: auto;
+  }
+  .sheet-scroll :global(.sheets) {
+    min-width: max-content;
   }
 
   /* A toolbar that rides above the sheet while something is selected, so its buttons are never scrolled away. */
@@ -3246,6 +3281,7 @@
   }
   .stage-bar {
     width: 100%;
+    flex-wrap: wrap;
     display: flex;
     align-items: center;
     justify-content: flex-end;
@@ -3356,6 +3392,9 @@
   }
 
   @media (max-width: 900px) {
+    .rail-hide {
+      display: none;
+    }
     .score {
       grid-template-columns: 1fr;
     }
