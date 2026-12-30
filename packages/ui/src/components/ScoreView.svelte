@@ -27,7 +27,6 @@
   import { applyPartView, writtenPart } from '@sibei/music';
   import {
     ApiError,
-    exportRoute,
     exportUrl,
     FONTS,
     FORMATS,
@@ -575,7 +574,6 @@
   );
   const review = $derived(score === null ? null : reviewSummary(score));
   const bars = $derived(score === null ? 0 : score.bars.filter((bar) => bar.number !== 0).length);
-  const route = $derived(exportRoute({ format, paper, font, instrument, ...(view === null ? {} : { view: view.name }), pageNumbers, blankStaves, written: written && hasTransposingPart, barNumbers }));
   const formatLabel = $derived(FORMATS.find((f) => f.value === format)?.label ?? 'PDF');
 
   // The same font metrics `pages` above just rendered from — hit-testing calls the engraver's
@@ -1315,6 +1313,13 @@
       stop?.();
     };
   });
+
+  /** Leave a part view for the concert score, where editing is on again (SIB2-332). */
+  function backToConcert(): void {
+    instrument = 'concert';
+    activeView = '';
+    written = false;
+  }
 
   function stopNoteInput(): void {
     void flushBurst();
@@ -2514,7 +2519,7 @@
             </div>
           {/if}
           <input
-            class="key-select"
+            class="part-select part-name"
             type="text"
             maxlength="40"
             placeholder="Save as part view"
@@ -2522,7 +2527,7 @@
             bind:value={viewDraftName}
           />
           <div class="transpose-row">
-            <select class="key-select" aria-label="Bars to a line for the part view" bind:value={viewDraftBars}>
+            <select class="part-select" aria-label="Bars to a line for the part view" bind:value={viewDraftBars}>
               <option value="">Chart's lines</option>
               {#each [1, 2, 3, 4, 5, 6, 7, 8] as count (count)}
                 <option value={String(count)}>{count} a line</option>
@@ -2531,14 +2536,6 @@
             <button type="button" class="transpose-btn" aria-label="Keep part view" disabled={saving || viewDraftName.trim() === ''} onclick={handleSavePartView}>Keep</button>
           </div>
         </div>
-        {#if !editable}
-          <!-- The part is drawn from the concert score by the same transform the export runs, so it
-               is a true preview — but a preview, so the sheet says so and editing is off. -->
-          <p class="control-note preview-note">
-            Previewing the {view !== null ? view.name : INSTRUMENTS.find((o) => o.value === instrument)?.label} part — a view,
-            nothing stored. Switch to <b>Concert score</b> to edit.
-          </p>
-        {/if}
       </RailPanel>
 
       {#if playChannels.length > 0 && canPlay()}
@@ -2622,12 +2619,6 @@
             {/each}
           </select>
         {/if}
-        <!-- The route, not the instance: the id is already in the facts above, and a
-             40-character id wraps this column into nonsense. -->
-        <p class="url">
-          <span class="u-path">{route.path}</span>
-          <span class="u-q">{route.query}</span>
-        </p>
       </RailPanel>
     </div>
     </aside>
@@ -2643,6 +2634,13 @@
       {/if}
       <div class="stage" style="--sheet-w: {(SHEET_WIDTH * zoom) / 100}px">
         <div class="stage-inner">
+          {#if !editable}
+            <!-- A part is a view of the concert score, so editing is off; say so where the sheet is, with the way out (SIB2-332). -->
+            <div class="part-banner" role="status">
+              <span>Viewing as <b>{view !== null ? view.name : INSTRUMENTS.find((o) => o.value === instrument)?.label}</b> · read-only</span>
+              <button type="button" class="stage-toggle" onclick={backToConcert}>Back to concert</button>
+            </div>
+          {/if}
           <div class="stage-bar">
             <span>
               {pages.length} {pages.length === 1 ? 'page' : 'pages'}
@@ -3039,13 +3037,6 @@
     line-height: 1.5;
     margin: 0;
   }
-  .preview-note {
-    color: var(--flag);
-  }
-  .preview-note b {
-    color: var(--ink);
-    font-weight: 600;
-  }
 
   /* Transpose (V6e). A key picker and a committing button — deliberately not a segmented control,
      because it is an action that writes, not a render toggle you flip and forget. */
@@ -3159,21 +3150,6 @@
     filter: brightness(1.08);
   }
 
-  .url {
-    font-size: 10.5px;
-    color: var(--ink-faint);
-    margin: 8px 0 0;
-    line-height: 1.6;
-  }
-  .url span {
-    display: block;
-  }
-  .url .u-path {
-    word-break: break-all;
-  }
-  .url .u-q {
-    color: var(--ink-soft);
-  }
 
   /* The right-hand area. For most charts it is just the stage and behaves exactly as before (the
      page body scrolls). For a chart with its scan shown (V14b) it becomes a two-column review: the
@@ -3293,6 +3269,22 @@
     border-radius: 8px;
     box-shadow: var(--sheet-shadow);
     letter-spacing: normal;
+  }
+  .part-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 10px;
+    padding: 8px 12px;
+    background: var(--panel-2);
+    border: 1px solid var(--rule);
+    border-left: 3px solid var(--accent);
+    font-size: 13px;
+    color: var(--ink);
+  }
+  .part-name {
+    cursor: text;
   }
   .stage-bar {
     width: 100%;
