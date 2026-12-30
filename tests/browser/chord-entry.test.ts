@@ -76,4 +76,26 @@ describe('chord entry mode (SIB2-326)', () => {
       await page.close();
     }
   });
+
+  it('Ctrl+Right jumps to beat 1 of the next bar and Ctrl+Left back to the bar before (SIB2-342)', async () => {
+    stack.cli(['new', '--id', 'e2e-chord-bars', '--title', 'Chords', '--key', 'C', '--bars', '4']);
+    const page = await openScore('e2e-chord-bars');
+    try {
+      await page.locator('.sheet').first().focus();
+      await page.keyboard.press('c');
+      await page.getByLabel('Chord symbol').waitFor({ timeout: 5_000 });
+      const at = (addr: string) => expect.poll(() => page.locator('.insp-addr').textContent()).toBe(addr);
+      await at('bar1.beat1');
+      await page.keyboard.press('Control+ArrowRight');
+      await at('bar2.beat1');
+      await page.keyboard.press('Space');
+      await at('bar2.beat2');
+      await page.keyboard.press('Control+ArrowRight');
+      await at('bar3.beat1');
+      await page.keyboard.press('Control+ArrowLeft');
+      await at('bar2.beat1');
+    } finally {
+      await page.close();
+    }
+  });
 });
