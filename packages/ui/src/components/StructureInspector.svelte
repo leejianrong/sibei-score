@@ -29,9 +29,9 @@
   };
 
   const BREAK_OPTIONS: { value: LineBreakChoice; label: string }[] = [
-    { value: 'none', label: 'Grid' },
-    { value: 'after', label: 'Ends line' },
-    { value: 'join', label: 'Joins line' },
+    { value: 'none', label: 'Automatic' },
+    { value: 'after', label: 'Ends the line' },
+    { value: 'join', label: 'Stays on line' },
   ];
 
   const START_OPTIONS: { value: StartBarline; label: string }[] = [
@@ -146,7 +146,7 @@
     </div>
   {:else}
     <div class="field">
-      <span class="field-head"><span class="field-label">Rehearsal letter · name</span><InfoTip label="What this does"><p>Type a letter to begin a section here — it forces a line break and prints as a rehearsal mark. Clear both to remove it.</p></InfoTip></span>
+      <span class="field-head"><span class="field-label">Section letter and name</span><InfoTip label="What this does"><p>Type a letter to begin a section here — it forces a line break and prints as a rehearsal mark. Clear both to remove it.</p></InfoTip></span>
       <div class="field-row">
         <input
           class="txt letter"
@@ -171,7 +171,7 @@
     </div>
 
     <div class="field">
-      <span class="field-head"><span class="field-label">Line break</span><InfoTip label="What this does"><p><b>Ends line</b> breaks the line after this bar, even short of the grid. <b>Joins line</b> lets a bar that begins a section share the previous line instead of starting a new one — it needs a rehearsal letter or name above.</p></InfoTip></span>
+      <span class="field-head"><span class="field-label">Line break</span><InfoTip label="What this does"><p><b>Ends the line</b> breaks the line after this bar, even short of the grid. <b>Stays on line</b> lets a bar that begins a section share the previous line instead of starting a new one — it needs a rehearsal letter or name above.</p></InfoTip></span>
       <SegmentedControl
         label="Line break"
         options={BREAK_OPTIONS.map((o) => o.value)}
@@ -183,7 +183,7 @@
     </div>
 
     <div class="field">
-      <span class="field-label">Opening barline</span>
+      <span class="field-label">Start of bar</span>
       <SegmentedControl
         label="Opening barline"
         options={START_OPTIONS.map((o) => o.value)}
@@ -195,7 +195,7 @@
     </div>
 
     <div class="field">
-      <span class="field-head"><span class="field-label">Closing barline</span><InfoTip label="What this does"><p>A <b>Repeat</b> close pairs with a <b>Repeat</b> open earlier — set both to bracket a repeated span.</p></InfoTip></span>
+      <span class="field-head"><span class="field-label">End of bar</span><InfoTip label="What this does"><p>A <b>Repeat</b> close pairs with a <b>Repeat</b> open earlier — set both to bracket a repeated span.</p></InfoTip></span>
       <SegmentedControl
         label="Closing barline"
         options={END_OPTIONS.map((o) => o.value)}
@@ -207,7 +207,7 @@
     </div>
 
     <div class="field">
-      <span class="field-head"><span class="field-label">Ending bracket</span><InfoTip label="What this does"><p><b>1 bar</b> opens and closes on this bar; <b>Start</b> / <b>Mid</b> / <b>End</b> span several. Numbers <code>1</code> or <code>1, 2</code>.</p></InfoTip></span>
+      <span class="field-head"><span class="field-label">1st / 2nd ending</span><InfoTip label="What this does"><p><b>1 bar</b> opens and closes on this bar; <b>Start</b> / <b>Mid</b> / <b>End</b> span several. Numbers <code>1</code> or <code>1, 2</code>.</p></InfoTip></span>
       <SegmentedControl
         label="Ending role"
         options={ROLE_OPTIONS.map((o) => o.value)}
@@ -233,6 +233,9 @@
       {/if}
     </div>
 
+    <details class="more">
+      <summary>More</summary>
+      <div class="more-body">
     <div class="field">
       <span class="field-head"><span class="field-label">Navigation</span><InfoTip label="What this does"><p>A <b>sign</b> sits above the start of this bar; a <b>jump</b> (<i>To Coda</i>, <i>Fine</i>, <i>D.S. al Coda</i>) at its end. Navigation only: nothing plays or repeats from them (<code>nav set</code>).</p></InfoTip></span>
       <SegmentedControl
@@ -321,6 +324,9 @@
         <button type="button" class="btn btn-cancel" disabled={saving} onclick={onrmbar}>Remove bar</button>
       </div>
     </div>
+
+      </div>
+    </details>
 
     <div class="actions">
       <button type="button" class="btn btn-cancel" onclick={ondeselect}>Done</button>
@@ -479,5 +485,27 @@
     border: 1px solid var(--flag);
     background: transparent;
     color: var(--flag);
+  }
+  .more > summary {
+    cursor: pointer;
+    list-style: none;
+    font-size: 12px;
+    color: var(--ink-soft);
+    padding: 4px 0;
+  }
+  .more > summary::-webkit-details-marker {
+    display: none;
+  }
+  .more > summary::before {
+    content: '+ ';
+  }
+  .more[open] > summary::before {
+    content: '− ';
+  }
+  .more-body {
+    display: flex;
+    flex-direction: column;
+    gap: 13px;
+    margin-top: 8px;
   }
 </style>
