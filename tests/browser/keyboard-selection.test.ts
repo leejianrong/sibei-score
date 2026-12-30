@@ -151,3 +151,21 @@ describe('a bar from the keyboard (SIB2-336)', () => {
     }
   });
 });
+
+describe('the way in from the keyboard (SIB2-344)', () => {
+  it('the first Tab offers Skip to the chart, and Enter puts focus on the sheet', async () => {
+    const id = 'e2e-skip';
+    stack.cli(['new', '--id', id, '--title', 'Skip', '--key', 'C', '--bars', '4']);
+    const page = await stack.browser.newPage({ viewport: { width: 1440, height: 900 } });
+    try {
+      await page.goto(stack.scoreUrl(id), { waitUntil: 'domcontentloaded' });
+      await page.waitForSelector('.sheet');
+      await page.keyboard.press('Tab');
+      expect(await page.evaluate(() => document.activeElement?.textContent)).toBe('Skip to the chart');
+      await page.keyboard.press('Enter');
+      expect(await page.evaluate(() => document.activeElement?.classList.contains('sheet'))).toBe(true);
+    } finally {
+      await page.close();
+    }
+  });
+});
