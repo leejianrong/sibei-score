@@ -18,6 +18,7 @@ export type ChartAction =
   | 'help'
   | 'palette'
   | 'select-all'
+  | 'select-bar'
   | 'deselect'
   | 'delete'
   | 'next'
@@ -269,6 +270,7 @@ export const BINDINGS: readonly Binding[] = [
   binding('palette', 'Open the command palette', ['Mod+K'], 'Search every command and shortcut', true),
   binding('note-input', 'Start note input', ['N'], 'Start note input (at the selected note or bar)', false),
   binding('chord-entry', 'Enter chords', ['C'], 'Type chord symbols beat by beat: Space next beat, Shift+Tab back, Enter done', false),
+  binding('select-bar', 'Pick a bar', ['B'], 'Take the bar of the selected note, then the next bar on each press: the way to a bar\'s section, barlines and endings without a mouse', false),
   binding('play', 'Play or stop', ['Space'], 'Play or stop the chart from the start (repeats unfolded)', false),
   binding('select-all', 'Pick every note of the staff', ['Mod+A'], 'Pick every note and rest of the active staff', false),
   binding('next', 'Go to the next note', ['ArrowRight'], 'Move the selection to the next note or rest in the voice (with none selected: the first)', false),
@@ -343,7 +345,7 @@ export function shortcutGroups(): readonly ShortcutGroup[] {
     {
       title: 'Selecting and editing',
       note: 'Click the sheet or press Tab to focus it, then use the arrow keys. A selected note or rest has its own controls in the rail.',
-      rows: [...CLIPBOARD_ROWS.slice(0, 1), rowOf('next'), rowOf('prev'), rowOf('next-bar'), rowOf('prev-bar'), rowOf('up'), rowOf('down'), rowOf('select-all'), rowOf('delete'), rowOf('deselect'), ...CLIPBOARD_ROWS.slice(1)],
+      rows: [...CLIPBOARD_ROWS.slice(0, 1), rowOf('next'), rowOf('prev'), rowOf('next-bar'), rowOf('prev-bar'), rowOf('up'), rowOf('down'), rowOf('select-all'), rowOf('select-bar'), rowOf('delete'), rowOf('deselect'), ...CLIPBOARD_ROWS.slice(1)],
     },
     {
       title: 'Note input',

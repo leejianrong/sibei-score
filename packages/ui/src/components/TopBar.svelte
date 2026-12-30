@@ -87,7 +87,7 @@
   .crumb-btn {
     background: none;
     border: 0;
-    padding: 0;
+    padding: 3px 2px;
     cursor: pointer;
     font-size: 12px;
     letter-spacing: 0.01em;

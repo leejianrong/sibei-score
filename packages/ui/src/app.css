@@ -19,14 +19,15 @@
   --panel: #f2f1ed;
   --panel-2: #e9e7e1;
   --ink: #15171c;
-  --ink-soft: #5f636b;
-  --ink-faint: #62666e;
+  /* Both clear 4.5:1 on the stage background (--ground), not only on the panels (SIB2-336). */
+  --ink-soft: #4f535a;
+  --ink-faint: #575b62;
   --rule: #c3c0b7;
   --rule-soft: #d3d0c8;
   --accent: #22409c;
   --on-accent: #ffffff;
   --accent-wash: rgba(34, 64, 156, 0.09);
-  --flag: #8a5a06;
+  --flag: #7a4f05;
   --flag-wash: rgba(138, 90, 6, 0.1);
   /* Destructive, distinct from the amber review flag: delete cannot be undone (ADR-0003, V8c). */
   --danger: #a3271d;
@@ -90,6 +91,25 @@ button,
 input {
   font: inherit;
   color: inherit;
+}
+
+/* Every control is at least 24 CSS px each way (WCAG 2.2 AA, 2.5.8). A checkbox or radio keeps its drawn size but gets
+   a 24px footprint, and its label is part of the target. */
+button,
+select,
+summary,
+input:not([type='checkbox']):not([type='radio']):not([type='hidden']) {
+  min-height: 24px;
+}
+button,
+summary {
+  min-width: 24px;
+}
+input[type='checkbox'],
+input[type='radio'] {
+  width: 18px;
+  height: 18px;
+  margin: 3px;
 }
 
 :focus-visible {

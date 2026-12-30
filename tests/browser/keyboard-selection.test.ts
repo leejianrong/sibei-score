@@ -129,3 +129,25 @@ describe('the sheet from the keyboard (SIB2-268)', () => {
     }
   }, 60_000);
 });
+
+describe('a bar from the keyboard (SIB2-336)', () => {
+  it('B selects the bar of the selected note, then the next; the Structure fields appear', async () => {
+    const id = 'e2e-keys-bar';
+    stack.cli(['new', '--id', id, '--title', 'Keys', '--key', 'C', '--bars', '4']);
+    stack.cli(['note', 'add', id, 'bar1.beat1', '--pitch', 'C5', '--dur', '4']);
+    const page = await stack.browser.newPage({ viewport: { width: 1440, height: 900 } });
+    try {
+      await page.goto(stack.scoreUrl(id), { waitUntil: 'domcontentloaded' });
+      await page.waitForSelector('.sheet');
+      await page.locator('.sheet').first().focus();
+      await page.keyboard.press('ArrowRight');
+      await page.keyboard.press('b');
+      await page.getByLabel('Rehearsal letter').waitFor({ timeout: 5_000 });
+      expect(await page.getByTestId('selected-pane').textContent()).toContain('Bar 1');
+      await page.keyboard.press('b');
+      await expect.poll(async () => (await page.getByTestId('selected-pane').textContent()) ?? '').toContain('Bar 2');
+    } finally {
+      await page.close();
+    }
+  });
+});
