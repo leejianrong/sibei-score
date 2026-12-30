@@ -2,6 +2,7 @@ import type { Page } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Score } from '@sibei/model';
 import { staffBarTarget, type NoteTarget } from './support/geometry.js';
+import { openRailPanels } from './support/rail.js';
 import { startStack, type Stack } from './support/stack.js';
 
 /**
@@ -25,6 +26,7 @@ async function openScore(id: string): Promise<Page> {
   const page = await stack.browser.newPage();
   await page.goto(stack.scoreUrl(id), { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('.sheet');
+  await openRailPanels(page); // the Staves panel sits under Settings (SIB2-328)
   return page;
 }
 

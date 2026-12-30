@@ -25,6 +25,8 @@ async function openScore(id: string): Promise<Page> {
   const page = await stack.browser.newPage();
   await page.goto(stack.scoreUrl(id), { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('.sheet');
+  // Export is a menu in the stage bar (SIB2-328): open it the way a person would.
+  await page.locator('.export-menu > summary').click();
   return page;
 }
 
@@ -46,7 +48,7 @@ describe('the export format toggle (V8e)', () => {
       expect(await exportLink.getAttribute('href')).not.toContain('format=pdf');
       // The label follows the format, and the codec note is one (i) away (SIB2-320).
       expect((await exportLink.textContent())?.trim()).toBe('Export MusicXML');
-      await page.locator('details[data-panel="Export"] .tip-btn').click();
+      await page.locator('details.export-menu .tip-btn').click();
       await expect.poll(() => page.locator('.tip-card:popover-open').textContent()).toContain('MusicXML is a codec');
 
       // And the downloaded bytes really are MusicXML — the href resolves to the codec's output.
