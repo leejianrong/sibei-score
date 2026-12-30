@@ -19,8 +19,11 @@ afterAll(async () => {
 });
 
 async function openPanel(page: Page, title: string): Promise<void> {
-  const panel = page.locator('details', { has: page.locator('summary', { hasText: title }) });
-  if (!(await panel.evaluate((el) => (el as HTMLDetailsElement).open))) await panel.locator('summary').first().click();
+  // Setup panels sit under Settings (SIB2-328): open the ones around it too.
+  await page.evaluate(() => {
+    for (const panel of document.querySelectorAll<HTMLDetailsElement>('details.rail-panel')) panel.open = true;
+  });
+  void title;
 }
 
 describe('guitar chord diagrams in the browser', () => {

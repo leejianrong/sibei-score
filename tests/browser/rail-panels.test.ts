@@ -17,7 +17,7 @@ afterAll(async () => {
 });
 
 describe('collapsible rail panels (SIB2-264)', () => {
-  it('starts with setup panels collapsed, Export reachable, and remembers a toggle across a reload', async () => {
+  it('starts with setup behind Settings, Export in the stage bar, and remembers a toggle across a reload', async () => {
     const id = 'rail-panels';
     stack.cli(['new', '--id', id, '--title', 'Panels', '--key', 'C', '--bars', '8']);
     const page = await stack.browser.newPage({ viewport: { width: 1440, height: 900 } });
@@ -26,21 +26,22 @@ describe('collapsible rail panels (SIB2-264)', () => {
       await page.waitForSelector('.sheet');
 
       const open = (name: string) => page.locator(`details.rail-panel[data-panel="${name}"]`).evaluate((el) => (el as HTMLDetailsElement).open);
+      // All the setup is behind one closed Settings heading (SIB2-328); Export is a menu in the stage bar, one click away.
+      expect(await open('Settings')).toBe(false);
       expect(await open('Title block')).toBe(false);
       expect(await open('Transpose')).toBe(false);
-      expect(await open('Export')).toBe(true);
+      const summary = page.locator('.export-menu > summary');
+      expect((await summary.boundingBox())!.y).toBeLessThan(200);
+      await summary.click();
+      expect(await page.locator('a.export').isVisible()).toBe(true);
 
-      // The Export link is reachable with at most one scroll of the rail, not four screens down.
-      const link = page.locator('a.export');
-      await link.scrollIntoViewIfNeeded();
-      const box = await link.boundingBox();
-      expect(box!.y + box!.height).toBeLessThanOrEqual(900);
-
+      await page.locator('details.rail-panel[data-panel="Settings"] > summary').click();
       await page.locator('details.rail-panel[data-panel="Title block"] > summary').click();
       expect(await open('Title block')).toBe(true);
 
       await page.reload({ waitUntil: 'domcontentloaded' });
       await page.waitForSelector('.sheet');
+      expect(await open('Settings')).toBe(true);
       expect(await open('Title block')).toBe(true);
       expect(await open('Transpose')).toBe(false);
     } finally {
