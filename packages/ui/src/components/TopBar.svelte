@@ -41,9 +41,12 @@
       </span>
     {/if}
   </nav>
-  <div class="host" title={reachable ? `connected to ${label}` : `no answer from ${label}`}>
-    <span class="dot" class:down={!reachable} aria-hidden="true"></span><span class="address">{label}</span>
-  </div>
+  <!-- The address is a developer's detail: it shows only when the server stops answering, which is the one time it helps (SIB2-333). -->
+  {#if !reachable}
+    <div class="host" title={`no answer from ${label}`}>
+      <span class="dot down" aria-hidden="true"></span><span class="address">{label}</span>
+    </div>
+  {/if}
   {@render account?.()}
 </header>
 
