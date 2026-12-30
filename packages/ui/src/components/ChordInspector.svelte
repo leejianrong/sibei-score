@@ -38,6 +38,10 @@
     saving: boolean;
     error: string | null;
     onsave: (text: string, spellingPinned: boolean) => void;
+    /** Chord entry: write what was typed and move to the next beat (1) or the previous one (-1) (SIB2-326). */
+    onadvance: (text: string, spellingPinned: boolean, step: 1 | -1) => void;
+    /** Chord entry is on: the field walks beat to beat and the header says so. */
+    entry: boolean;
     onremove: () => void;
     /** Move the symbol to this absolute offset in staff spaces; 0, 0 puts it back (`nudge.set`). */
     onnudge: (dx: number, dy: number) => void;
@@ -45,7 +49,7 @@
     onreload: () => void;
   }
 
-  const { chord, conflict, saving, error, onsave, onremove, onnudge, ondeselect, onreload }: Props = $props();
+  const { chord, conflict, saving, error, onsave, onadvance, entry, onremove, onnudge, ondeselect, onreload }: Props = $props();
 
   /** One press of an arrow, in staff spaces: half a space, which is a visible move without being a jump. */
   const NUDGE_STEP = 0.5;
@@ -83,6 +87,30 @@
     return serialise(element);
   });
 
+  // The field takes the keyboard the moment a chord is picked, so typing never lands on the sheet (SIB2-326).
+  let field = $state<HTMLInputElement | null>(null);
+  $effect(() => {
+    if (field !== null && !conflict) field.focus();
+  });
+
+  function onFieldKey(event: KeyboardEvent): void {
+    if (saving) return;
+    if (event.key === 'Enter') {
+      save();
+    } else if (event.key === ' ' || (event.key === 'Tab' && !event.shiftKey)) {
+      // A chord symbol has no spaces, so Space is free to mean "next beat"; outside chord entry Tab keeps its job.
+      if (!entry && event.key === 'Tab') return;
+      event.preventDefault();
+      onadvance(text.trim(), spellingPinned, 1);
+    } else if (event.key === 'Tab' && event.shiftKey && entry) {
+      event.preventDefault();
+      onadvance(text.trim(), spellingPinned, -1);
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      ondeselect();
+    }
+  }
+
   function save(): void {
     // Trimmed, but never validated-away: the server stores whatever this is and flags it if it must.
     onsave(text.trim(), spellingPinned);
@@ -91,7 +119,7 @@
 
 <div class="chord-insp">
   <div class="insp-head">
-    <span class="insp-kind"><b>{chord.mode === 'add' ? 'New chord' : 'Chord'}</b> selected</span>
+    <span class="insp-kind"><b>{entry ? 'Chord entry' : chord.mode === 'add' ? 'New chord' : 'Chord'}</b>{entry ? '' : ' selected'}</span>
     <span class="insp-addr">{chord.addr}</span>
   </div>
 
@@ -114,11 +142,16 @@
         autocomplete="off"
         autocapitalize="off"
         spellcheck="false"
+        bind:this={field}
         value={text}
         oninput={(event) => (text = (event.currentTarget as HTMLInputElement).value)}
-        onkeydown={(event) => event.key === 'Enter' && !saving && save()}
+        onkeydown={onFieldKey}
       />
     </div>
+
+    {#if entry}
+      <p class="entry-keys"><kbd>Space</kbd> next beat · <kbd>⇧Tab</kbd> back · <kbd>Enter</kbd> done · <kbd>Esc</kbd> exit</p>
+    {/if}
 
     {#if reading.state === 'ok'}
       <div class="verdict">
@@ -464,5 +497,16 @@
     text-transform: uppercase;
     font-weight: 600;
     cursor: pointer;
+  }
+  .entry-keys {
+    margin: 4px 0 0;
+    font-size: 12px;
+    color: var(--ink-3, #5a5a5a);
+  }
+  .entry-keys kbd {
+    font: inherit;
+    border: 1px solid var(--rule, #c9c6bd);
+    border-radius: 3px;
+    padding: 0 4px;
   }
 </style>
