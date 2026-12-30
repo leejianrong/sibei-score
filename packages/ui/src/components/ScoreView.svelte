@@ -1570,7 +1570,7 @@
    * Space or Tab in the chord field (`step` 1) or Shift+Tab (`-1`): write what was typed, if anything new,
    * and move to the next beat (the first of the next bar after the last). Past either end it stops.
    */
-  async function handleChordAdvance(text: string, spellingPinned: boolean, step: 1 | -1): Promise<void> {
+  async function handleChordAdvance(text: string, spellingPinned: boolean, step: 1 | -1 | 'bar' | '-bar'): Promise<void> {
     if (score === null || chordSel === null) return;
     const { barNumber, beat } = chordSel;
     if (text !== '' && text !== chordSel.seedText) {
@@ -1579,8 +1579,12 @@
     }
     const beats = score.meta.time.beats;
     let nextBar = barNumber;
-    let nextBeat = beat + step;
-    if (nextBeat > beats) {
+    // Ctrl/⌘+→ and ←: the first beat of the next bar, or of the one before (SIB2-342).
+    let nextBeat = step === 'bar' ? beats + 1 : step === '-bar' ? 0 : beat + step;
+    if (step === '-bar') {
+      nextBar -= 1;
+      nextBeat = 1;
+    } else if (nextBeat > beats) {
       nextBar += 1;
       nextBeat = 1;
     } else if (nextBeat < 1) {

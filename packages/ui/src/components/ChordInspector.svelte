@@ -39,7 +39,7 @@
     error: string | null;
     onsave: (text: string, spellingPinned: boolean) => void;
     /** Chord entry: write what was typed and move to the next beat (1) or the previous one (-1) (SIB2-326). */
-    onadvance: (text: string, spellingPinned: boolean, step: 1 | -1) => void;
+    onadvance: (text: string, spellingPinned: boolean, step: 1 | -1 | 'bar' | '-bar') => void;
     /** Chord entry is on: the field walks beat to beat and the header says so. */
     entry: boolean;
     onremove: () => void;
@@ -105,6 +105,9 @@
     } else if (event.key === 'Tab' && event.shiftKey && entry) {
       event.preventDefault();
       onadvance(text.trim(), spellingPinned, -1);
+    } else if (entry && (event.ctrlKey || event.metaKey) && (event.key === 'ArrowRight' || event.key === 'ArrowLeft')) {
+      event.preventDefault();
+      onadvance(text.trim(), spellingPinned, event.key === 'ArrowRight' ? 'bar' : '-bar');
     } else if (event.key === 'Escape') {
       event.preventDefault();
       ondeselect();
@@ -150,7 +153,7 @@
     </div>
 
     {#if entry}
-      <p class="entry-keys"><kbd>Space</kbd> next beat · <kbd>⇧Tab</kbd> back · <kbd>Enter</kbd> done · <kbd>Esc</kbd> exit</p>
+      <p class="entry-keys"><kbd>Space</kbd> next beat · <kbd>⇧Tab</kbd> back · <kbd>Ctrl →</kbd> next bar · <kbd>Enter</kbd> done · <kbd>Esc</kbd> exit</p>
     {/if}
 
     {#if reading.state === 'ok'}
