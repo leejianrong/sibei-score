@@ -428,6 +428,13 @@
   let extraIds = $state<Id[]>([]);
   let conflict = $state(false);
   let saving = $state(false);
+  // Undo and Redo in the stage bar (SIB2-327). After a move the server says what is left (`canUndo`/`canRedo`); until
+  // then Undo is inferred from the version (a chart past v1 has an edit to take back) and Redo is off, because any new
+  // edit drops what was undone. `undoNote` names a folded burst ("9 notes") so the button says what one press reverses.
+  let canUndoServer = $state<boolean | null>(null);
+  let canRedoServer = $state(false);
+  let undoNote = $state<string | null>(null);
+  const undoEnabled = $derived(canUndoServer ?? version > 1);
   let saveError = $state<string | null>(null);
   // Connection loss (SIB2-266): the live stream is down, or a write got no answer. The banner is sticky under the
   // top bar, so it is in view whatever is scrolled; the failed batch is kept so Retry sends exactly it again.
@@ -1367,6 +1374,7 @@
         if (score === null || at === null || count < 2 || at !== version) return;
         try {
           await groupScore(score.id, count, at);
+          undoNote = `${count} notes`;
           await load();
         } catch {
           // Someone else wrote, or the server would not fold that many: the keys stay undoable one at a time.
@@ -1676,6 +1684,9 @@
     try {
       await submitOps(score.id, { operations, expectedVersion: version });
       writeFailure = null;
+      canUndoServer = true;
+      canRedoServer = false;
+      if (!burst) undoNote = null;
       await load();
       // A chord is built a pitch at a time (SIB2-243), so adding or removing one keeps the chord selected.
       if (!keepSelection) {
@@ -1726,7 +1737,10 @@
     saving = true;
     saveError = null;
     try {
-      await (direction === 'undo' ? undoScore : redoScore)(score.id, version);
+      const moved = await (direction === 'undo' ? undoScore : redoScore)(score.id, version);
+      canUndoServer = moved.canUndo;
+      canRedoServer = moved.canRedo;
+      undoNote = null;
       writeFailure = null;
       await load();
       deselect();
@@ -2154,13 +2168,15 @@
 
       {#if (review !== null && review.anythingFlagged) || (review !== null && review.showNoSectionsAdvisory)}
         <div class="group">
-          <h3>Review</h3>
+          <!-- A drafted import is something to review, so it keeps its heading and its alarm. A chart someone is typing is
+               allowed to have a short bar for a while (a pickup, a bar half done): that gets a quiet line (SIB2-334). -->
+          {#if hasSource}<h3>Review</h3>{/if}
           {#if review !== null && review.anythingFlagged}
             <!-- The wording is the model's, not this component's: `reviewSummary` is what the text
                  projection prints too, so the two surfaces cannot describe a chart in two vocabularies.
                  `anythingFlagged` is the model's single answer (KAN-597). Nothing flagged says nothing. -->
-            <div class="review-flag">
-              <span class="bang">!</span>{review.meterNote ?? NEEDS_REVIEW}
+            <div class="review-flag" class:quiet={!hasSource}>
+              <span class="bang">{hasSource ? '!' : '·'}</span>{review.meterNote ?? NEEDS_REVIEW}
               {#if review.invalidBars.length > 0}
                 <span class="bars">{formatBarRanges(review.invalidBars)}</span>
               {/if}
@@ -2636,6 +2652,26 @@
               <button
                 type="button"
                 class="stage-toggle"
+                aria-label={undoNote === null ? 'Undo' : `Undo ${undoNote}`}
+                title="Undo (Ctrl+Z)"
+                disabled={!undoEnabled || saving}
+                onclick={() => void runMove('undo')}
+              >
+                Undo{undoNote === null ? '' : ` ${undoNote}`}
+              </button>
+              <button
+                type="button"
+                class="stage-toggle"
+                aria-label="Redo"
+                title="Redo (Ctrl+Shift+Z)"
+                disabled={!canRedoServer || saving}
+                onclick={() => void runMove('redo')}
+              >
+                Redo
+              </button>
+              <button
+                type="button"
+                class="stage-toggle"
                 aria-pressed={noteInput !== null}
                 onclick={() => (noteInput === null ? startNoteInput() : stopNoteInput())}
               >
@@ -2932,6 +2968,16 @@
     font-size: 12px;
     line-height: 1.55;
   }
+  .review-flag.quiet {
+    background: none;
+    border-left: 0;
+    padding: 0;
+    color: var(--ink-soft);
+  }
+  .review-flag.quiet .bang {
+    color: var(--ink-faint);
+    font-weight: 400;
+  }
   .review-flag .bang {
     color: var(--flag);
     font-weight: 700;
@@ -3142,6 +3188,10 @@
     text-transform: uppercase;
   }
   .scan-toggle:hover,
+  .stage-toggle:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
   .stage-toggle:hover {
     color: var(--accent);
     border-color: var(--accent);
