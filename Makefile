@@ -9,7 +9,11 @@ SHELL := bash
 
 # Everything the app needs runs in Docker. The CLI targets reach the sbscore CLI *inside* the running
 # container (pointed at the in-container server on :8080), so you never need pnpm or Node on the host.
-COMPOSE := docker compose
+# docker if installed, otherwise podman (override: make up COMPOSE="podman compose").
+COMPOSE ?= $(shell command -v docker >/dev/null 2>&1 && echo "docker compose" || echo "podman compose")
+# Host port `make up` publishes on (loopback only). Unset: start at 8080 and move up to the first free
+# one. Named by you and busy: fail rather than slide. Checked with bash's /dev/tcp (no lsof/nc).
+SBSCORE_PORT ?= 8080
 DC_CLI := $(COMPOSE) exec -T -e SBSCORE_URL=http://127.0.0.1:8080 sbscore pnpm -s sbscore
 
 .PHONY: help up down logs sample cli install check test test-fast typecheck proof render demo eval hooks clean omr-viz-setup omr-viz label-studio-setup label-studio
@@ -26,8 +30,15 @@ help: ## List available commands
 
 # --- Run the app (Docker; Traefik auto-detects it) ---
 
-up: ## Try it out: build & run the app in Docker (Ctrl-C stops it)
-	$(COMPOSE) up --build
+up: ## Try it out: build & run the app (Docker or Podman) on a free port (Ctrl-C stops it)
+	@port=$(SBSCORE_PORT); busy() { (exec 3<>/dev/tcp/127.0.0.1/$$1) 2>/dev/null; }; \
+	if busy $$port; then \
+	  if [ "$(origin SBSCORE_PORT)" != "file" ]; then echo "port $$port is in use" >&2; exit 1; fi; \
+	  while busy $$port; do port=$$((port+1)); done; \
+	fi; \
+	echo "sibei-score: http://127.0.0.1:$$port/  (Ctrl-C stops it)"; \
+	trap '$(COMPOSE) down >/dev/null 2>&1; exit 0' INT TERM; \
+	SBSCORE_PORT=$$port $(COMPOSE) up --build & wait $$!
 
 down: ## Stop and remove the Docker stack
 	$(COMPOSE) down

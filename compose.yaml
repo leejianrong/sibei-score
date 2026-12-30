@@ -14,7 +14,7 @@ services:
     # what the threat model forbids. The container binds 0.0.0.0 internally so this forward can reach
     # it; the safety lives here, on the publish address, where a container can enforce it.
     ports:
-      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:${SBSCORE_PORT:-8080}:8080"
     # One named volume holds everything stateful: the SQLite library (and, from V10, the import-job
     # queue, in the same database file), plus its cached-export blobs and the uploaded source images,
     # all under /data. Survives restarts and rebuilds.
