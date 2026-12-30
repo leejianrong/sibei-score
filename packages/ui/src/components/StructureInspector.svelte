@@ -53,7 +53,7 @@
    * browser control for the section, barline and ending verbs V7a/V7b built for the CLI. It closes
    * the Q79 parity those slices booked as debt.
    *
-   * Like the note `Inspector`, it never decides the version or owns conflict recovery: Save calls
+   * Like the note `Inspector`, it never decides the version or owns conflict recovery: Each change calls
    * `onsave` with the bar's desired structure, and `ScoreView` turns the diff into the ops —
    * `section.set`/`section.rm`, `barline.set`, `ending.set`/`ending.rm` — and posts them as one
    * batch (one undoable unit). Mounted keyed on the bar number, so the seeds below never have to
@@ -154,6 +154,7 @@
           placeholder="—"
           value={letter}
           oninput={(event) => (letter = (event.currentTarget as HTMLInputElement).value)}
+          onchange={save}
         />
         <input
           class="txt grow"
@@ -161,6 +162,7 @@
           placeholder="Section name (optional)"
           value={name}
           oninput={(event) => (name = (event.currentTarget as HTMLInputElement).value)}
+          onchange={save}
         />
       </div>
       {#if bar.isPickup}
@@ -176,7 +178,7 @@
         value={lineBreak}
         display={(o) => BREAK_OPTIONS.find((x) => x.value === o)?.label ?? String(o)}
         fill
-        onselect={(chosen) => (lineBreak = chosen)}
+        onselect={(chosen) => { lineBreak = chosen; save(); }}
       />
     </div>
 
@@ -188,7 +190,7 @@
         value={start}
         display={startDisplay}
         fill
-        onselect={(chosen) => (start = chosen)}
+        onselect={(chosen) => { start = chosen; save(); }}
       />
     </div>
 
@@ -200,7 +202,7 @@
         value={end}
         display={endDisplay}
         fill
-        onselect={(chosen) => (end = chosen)}
+        onselect={(chosen) => { end = chosen; save(); }}
       />
     </div>
 
@@ -212,7 +214,7 @@
         value={role}
         display={roleDisplay}
         fill
-        onselect={(chosen) => (role = chosen)}
+        onselect={(chosen) => { role = chosen; save(); }}
       />
       {#if role !== 'none'}
         <div class="field-row ending-numbers">
@@ -222,6 +224,7 @@
             aria-label="Ending pass numbers"
             value={numbersInput}
             oninput={(event) => (numbersInput = (event.currentTarget as HTMLInputElement).value)}
+            onchange={save}
           />
         </div>
         {#if numbersError !== null}
@@ -238,7 +241,7 @@
         value={sign}
         display={(o) => SIGN_OPTIONS.find((x) => x.value === o)?.label ?? String(o)}
         fill
-        onselect={(chosen) => (sign = chosen)}
+        onselect={(chosen) => { sign = chosen; save(); }}
       />
       <div class="field-row">
         <span class="mini-label">Jump</span>
@@ -246,7 +249,7 @@
           class="txt grow"
           aria-label="Jump text"
           value={jump}
-          onchange={(event) => (jump = (event.currentTarget as HTMLSelectElement).value as NavKind | '')}
+          onchange={(event) => { jump = (event.currentTarget as HTMLSelectElement).value as NavKind | ''; save(); }}
         >
           <option value="">None</option>
           {#each JUMP_KINDS as kind (kind)}
@@ -320,12 +323,8 @@
     </div>
 
     <div class="actions">
-      <button type="button" class="btn btn-save" disabled={saving} onclick={save}>
-        {saving ? 'Saving…' : 'Save'}
-      </button>
-      <button type="button" class="btn btn-cancel" disabled={saving} onclick={ondeselect}>
-        Deselect
-      </button>
+      <button type="button" class="btn btn-cancel" onclick={ondeselect}>Done</button>
+      {#if saving}<span class="saving" role="status">Saving…</span>{/if}
     </div>
   {/if}
 </div>
@@ -424,6 +423,11 @@
     color: var(--flag);
   }
 
+  .saving {
+    align-self: center;
+    font-size: 12px;
+    color: var(--ink-3, #5a5a5a);
+  }
   .actions {
     display: flex;
     gap: 8px;
@@ -436,16 +440,6 @@
     padding: 6px 12px;
     cursor: pointer;
     border: 1px solid var(--rule);
-  }
-  .btn-save {
-    background: var(--accent);
-    color: var(--on-accent);
-    border-color: var(--accent);
-    font-weight: 600;
-  }
-  .btn-save:disabled {
-    opacity: 0.45;
-    cursor: default;
   }
   .btn-cancel {
     background: transparent;

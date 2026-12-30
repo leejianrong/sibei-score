@@ -73,10 +73,11 @@ describe('bar structure, set in the browser over a live stack (V7c)', () => {
       await page.getByLabel('Rehearsal letter').fill('B');
       await page.getByRole('group', { name: 'Closing barline' }).getByRole('button', { name: 'Double' }).click();
       await page.getByRole('group', { name: 'Ending role' }).getByRole('button', { name: '1 bar' }).click();
-      await page.getByRole('button', { name: 'Save' }).click();
+      // No Save button (SIB2-325): each control writes as it changes, so there is nothing to forget.
+      expect(await page.getByRole('button', { name: 'Save', exact: true }).count()).toBe(0);
 
-      // The browser re-reads after the write, so its version moves (one batch, whatever its length).
-      await expect.poll(() => railVersion(page)).toBe('v3');
+      // The browser re-reads after each write, so its version moves once per change: letter, barline, ending.
+      await expect.poll(() => railVersion(page)).toBe('v5');
 
       // The store has all three, on bar 2, as the CLI reads them back.
       const doc = stack.cli(['open', id]) as Doc;
@@ -106,9 +107,9 @@ describe('bar structure, set in the browser over a live stack (V7c)', () => {
       await expect.poll(() => railVersion(page)).toBe('v2');
       await clickBar(page, target.cx, target.cy, target.pageIndex);
 
-      // Clear the letter it carries, then Save: both fields empty means no section here.
+      // Clear the letter it carries and leave the field: both fields empty means no section here.
       await page.getByLabel('Rehearsal letter').fill('');
-      await page.getByRole('button', { name: 'Save' }).click();
+      await page.getByLabel('Rehearsal letter').blur();
 
       await expect.poll(() => railVersion(page)).toBe('v3');
       const doc = stack.cli(['open', id]) as Doc;
