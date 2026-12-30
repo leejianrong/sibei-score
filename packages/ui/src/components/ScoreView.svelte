@@ -2880,7 +2880,7 @@
   }
   .quote-btn {
     font: inherit;
-    font-size: 11px;
+    font-size: 12px;
     padding: 3px 9px;
     border: 1px solid var(--rule);
     border-radius: 5px;
@@ -2951,9 +2951,9 @@
     padding-top: 15px;
   }
   .group > h3 {
-    font-size: 10.5px;
-    letter-spacing: 0.15em;
-    text-transform: uppercase;
+    font-size: 12px;
+    letter-spacing: 0.01em;
+    text-transform: none;
     color: var(--ink-faint);
     margin: 0 0 10px;
     font-weight: 600;
@@ -2987,7 +2987,7 @@
     display: block;
     margin-top: 6px;
     color: var(--ink-faint);
-    font-size: 11px;
+    font-size: 12px;
     letter-spacing: 0.03em;
   }
   /* An advisory, not a flag: muted, no alarm wash, and separated from the flag block above so it
@@ -3032,7 +3032,7 @@
   }
 
   .control-note {
-    font-size: 11px;
+    font-size: 12px;
     color: var(--ink-faint);
     line-height: 1.5;
     margin: 0;
@@ -3047,7 +3047,7 @@
     border: 1px solid var(--rule);
     color: var(--ink);
     padding: 7px 9px;
-    font-family: var(--mono);
+    font-family: var(--ui);
     font-size: 12px;
     resize: vertical;
     margin-bottom: 8px;
@@ -3089,7 +3089,7 @@
     border: 1px solid var(--rule);
     color: var(--ink);
     padding: 7px 9px;
-    font-family: var(--mono);
+    font-family: var(--ui);
     font-size: 12px;
     cursor: pointer;
   }
@@ -3103,9 +3103,9 @@
     color: var(--on-accent);
     border: 0;
     padding: 7px 12px;
-    font-size: 11px;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+    font-size: 12px;
+    letter-spacing: 0.01em;
+    text-transform: none;
     font-weight: 600;
     cursor: pointer;
     white-space: nowrap;
@@ -3140,8 +3140,8 @@
     margin-top: 12px;
     cursor: pointer;
     font-size: 12px;
-    letter-spacing: 0.09em;
-    text-transform: uppercase;
+    letter-spacing: 0.01em;
+    text-transform: none;
     font-weight: 600;
     color: var(--on-accent);
     text-decoration: none;
@@ -3182,10 +3182,10 @@
     border: 1px solid var(--rule);
     color: var(--ink-soft);
     padding: 4px 10px;
-    font-size: 10.5px;
-    letter-spacing: 0.05em;
+    font-size: 12px;
+    letter-spacing: 0.01em;
     cursor: pointer;
-    text-transform: uppercase;
+    text-transform: none;
   }
   .scan-toggle:hover,
   .stage-toggle:disabled {
@@ -3213,7 +3213,7 @@
     border: 1px solid var(--rule);
     color: var(--ink-soft);
     padding: 3px 6px;
-    font-size: 10.5px;
+    font-size: 12px;
     cursor: pointer;
   }
   .reparse-btn {
@@ -3221,10 +3221,10 @@
     border: 1px solid var(--rule);
     color: var(--ink-soft);
     padding: 4px 10px;
-    font-size: 10.5px;
-    letter-spacing: 0.05em;
+    font-size: 12px;
+    letter-spacing: 0.01em;
     cursor: pointer;
-    text-transform: uppercase;
+    text-transform: none;
   }
   .reparse-btn:hover:not(:disabled) {
     color: var(--accent);
@@ -3236,7 +3236,7 @@
   }
   .reparse-error {
     color: var(--danger, #b00020);
-    font-size: 10.5px;
+    font-size: 12px;
     max-width: 22ch;
   }
 
@@ -3293,9 +3293,9 @@
     justify-content: flex-end;
     gap: 14px;
     margin-bottom: 18px;
-    font-size: 11px;
+    font-size: 12px;
     color: var(--ink-faint);
-    letter-spacing: 0.05em;
+    letter-spacing: 0.01em;
   }
   .mixer {
     list-style: none;
@@ -3327,8 +3327,8 @@
     height: 22px;
     padding: 0;
     font: inherit;
-    font-family: var(--mono);
-    font-size: 11px;
+    font-family: var(--ui);
+    font-size: 12px;
     color: var(--ink-soft);
     background: none;
     border: 1px solid var(--rule);
@@ -3427,10 +3427,10 @@
       border: 0;
       background: var(--panel);
       color: var(--ink-soft);
-      font-family: var(--mono);
-      font-size: 11px;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
+      font-family: var(--ui);
+      font-size: 12px;
+      letter-spacing: 0.01em;
+      text-transform: none;
       cursor: pointer;
     }
     .grip {

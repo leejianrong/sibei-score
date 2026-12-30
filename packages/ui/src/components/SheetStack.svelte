@@ -373,10 +373,10 @@
     width: 44px;
     padding-right: 15px;
     text-align: right;
-    font-size: 11px;
+    font-size: 12px;
     color: var(--ink-faint);
     font-variant-numeric: tabular-nums;
-    letter-spacing: 0.05em;
+    letter-spacing: 0.01em;
   }
   .gutter .n {
     display: block;
@@ -398,9 +398,9 @@
     align-items: center;
     gap: 12px;
     color: var(--ink-faint);
-    font-size: 10px;
-    letter-spacing: 0.18em;
-    text-transform: uppercase;
+    font-size: 12px;
+    letter-spacing: 0.01em;
+    text-transform: none;
   }
   .turn::before,
   .turn::after {

@@ -867,7 +867,7 @@
     font-weight: 600;
   }
   .inspector-addr {
-    font-size: 11px;
+    font-size: 12px;
     color: var(--ink-faint);
   }
 
@@ -883,13 +883,13 @@
     gap: 8px;
   }
   .field-label {
-    font-size: 10.5px;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    font-size: 12px;
+    letter-spacing: 0.01em;
+    text-transform: none;
     color: var(--ink-faint);
   }
   .field-error {
-    font-size: 11px;
+    font-size: 12px;
     color: var(--flag);
     margin: 0;
   }
@@ -899,7 +899,7 @@
     border: 1px solid var(--rule);
     padding: 8px 10px;
     font-size: 14px;
-    font-family: var(--mono);
+    font-family: var(--ui);
     color: var(--ink);
     width: 100%;
   }
@@ -944,7 +944,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    font-size: 11px;
+    font-size: 12px;
     color: var(--ink-soft);
   }
   .tone-selected {
@@ -954,7 +954,7 @@
   .grace-pitch {
     width: 56px;
     font: inherit;
-    font-size: 11px;
+    font-size: 12px;
   }
   .grace-slash {
     display: flex;
@@ -980,8 +980,8 @@
     flex: 1;
     padding: 9px 10px;
     font-size: 12px;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
+    letter-spacing: 0.01em;
+    text-transform: none;
     font-weight: 600;
     cursor: pointer;
     border: 1px solid transparent;
@@ -1008,7 +1008,7 @@
   }
 
   .inspector-note {
-    font-size: 11px;
+    font-size: 12px;
     color: var(--ink-faint);
     line-height: 1.55;
     margin: 0;
@@ -1086,8 +1086,8 @@
     border: 0;
     padding: 8px 14px;
     font-size: 11.5px;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
+    letter-spacing: 0.01em;
+    text-transform: none;
     font-weight: 600;
     cursor: pointer;
   }

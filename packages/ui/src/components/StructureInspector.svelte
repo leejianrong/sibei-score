@@ -349,8 +349,8 @@
     font-weight: 600;
   }
   .s-addr {
-    font-family: var(--mono);
-    font-size: 11px;
+    font-family: var(--ui);
+    font-size: 12px;
     color: var(--ink-faint);
   }
 
@@ -366,9 +366,9 @@
     gap: 8px;
   }
   .field-label {
-    font-size: 11px;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
+    font-size: 12px;
+    letter-spacing: 0.01em;
+    text-transform: none;
     color: var(--ink-faint);
     font-weight: 600;
   }
@@ -385,7 +385,7 @@
     flex: 1;
   }
   .ending-numbers .mini-label {
-    font-size: 11px;
+    font-size: 12px;
     color: var(--ink-faint);
   }
 

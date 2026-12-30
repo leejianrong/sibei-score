@@ -110,13 +110,13 @@
     gap: 14px;
     padding: 12px 18px;
     border-bottom: 1px solid var(--rule);
-    font-size: 11px;
+    font-size: 12px;
     color: var(--ink-faint);
-    letter-spacing: 0.05em;
+    letter-spacing: 0.01em;
   }
   .src-label {
-    text-transform: uppercase;
-    letter-spacing: 0.12em;
+    text-transform: none;
+    letter-spacing: 0.01em;
     font-weight: 600;
   }
 
@@ -176,10 +176,10 @@
   }
 
   .page-n {
-    font-size: 11px;
+    font-size: 12px;
     color: var(--ink-faint);
     font-variant-numeric: tabular-nums;
-    letter-spacing: 0.05em;
+    letter-spacing: 0.01em;
     margin: 0 0 6px;
   }
   .page-n .of {
@@ -194,9 +194,9 @@
     align-items: center;
     gap: 12px;
     color: var(--ink-faint);
-    font-size: 10px;
-    letter-spacing: 0.18em;
-    text-transform: uppercase;
+    font-size: 12px;
+    letter-spacing: 0.01em;
+    text-transform: none;
   }
   .turn::before,
   .turn::after {

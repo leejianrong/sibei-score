@@ -250,7 +250,7 @@
     font-weight: 500;
     letter-spacing: 0.2em;
     font-variant-numeric: tabular-nums;
-    text-transform: uppercase;
+    text-transform: none;
   }
 
   .chips {
