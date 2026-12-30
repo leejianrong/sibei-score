@@ -27,6 +27,13 @@ async function openScore(id: string): Promise<Page> {
   return page;
 }
 
+/** The long tail of the note inspector sits behind More (SIB2-329); open it the way a person would. */
+async function openMore(page: Page): Promise<void> {
+  const more = page.locator('details.insp-more');
+  await more.waitFor({ timeout: 5_000 });
+  if (!(await more.evaluate((el) => (el as HTMLDetailsElement).open))) await more.locator('> summary').click();
+}
+
 async function click(page: Page, target: NoteTarget): Promise<void> {
   const sheet = page.locator('.sheet').nth(target.pageIndex);
   const box = await sheet.boundingBox();
@@ -56,6 +63,7 @@ describe('editing a stacked chord in the browser', () => {
     try {
       const score = (stack.cli(['open', id]) as Doc).score;
       await click(page, firstNoteTarget(score));
+      await openMore(page);
       const group = page.getByRole('group', { name: 'Chord notes' });
       await group.waitFor({ timeout: 5_000 });
 
@@ -86,6 +94,7 @@ describe('editing a stacked chord in the browser', () => {
     try {
       const score = (stack.cli(['open', id]) as Doc).score;
       await click(page, toneTarget(score, 'E4'));
+      await openMore(page);
       const head = page.getByRole('group', { name: 'Chosen head', exact: true });
       await head.waitFor({ timeout: 5_000 });
 

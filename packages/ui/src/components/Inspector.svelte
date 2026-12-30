@@ -1,3 +1,7 @@
+<script lang="ts" module>
+  let moreWasOpen = false;
+</script>
+
 <script lang="ts">
   /**
    * The room below Export — V4c. What a click on the sheet resolves to, and the only place in
@@ -291,6 +295,12 @@
     return null;
   }
 
+  // The long tail sits behind More, and stays as the person left it from note to note (SIB2-329).
+  let moreOpen = $state(moreWasOpen);
+  $effect(() => {
+    moreWasOpen = moreOpen;
+  });
+
   function save(): void {
     const duration: Duration = { value, dots };
     if (selection.kind === 'rest') {
@@ -338,6 +348,7 @@
           onchange={(event) => {
             const chosen = (event.currentTarget as HTMLSelectElement).value;
             if (isDrumId(chosen)) drumPick = chosen;
+            save();
           }}
         >
           {#each DRUMS as drum (drum.id)}
@@ -352,7 +363,10 @@
           options={['default', ...NOTEHEAD_KINDS] as const}
           value={headPick}
           display={(option) => (option === 'circle-x' ? 'Circle-x' : option.charAt(0).toUpperCase() + option.slice(1))}
-          onselect={(chosen) => (headPick = chosen)}
+          onselect={(chosen) => {
+            headPick = chosen;
+            save();
+          }}
         />
       </div>
     {:else if selection.kind === 'note'}
@@ -363,6 +377,7 @@
           aria-label="Pitch"
           value={pitchInput}
           oninput={(event) => (pitchInput = (event.currentTarget as HTMLInputElement).value)}
+          onchange={save}
         />
         {#if pitchError !== null}
           <p class="field-error">{pitchError}</p>
@@ -376,7 +391,10 @@
         label={selection.kind === 'note' ? 'Note value' : 'Rest value'}
         options={NOTE_VALUES}
         value={value}
-        onselect={(chosen) => (value = chosen)}
+        onselect={(chosen) => {
+          value = chosen;
+          save();
+        }}
       />
       <div class="dots-row">
         <span class="field-label">Dots</span>
@@ -385,7 +403,10 @@
             <button
               type="button"
               aria-pressed={count === dots}
-              onclick={() => (dots = count)}
+              onclick={() => {
+                dots = count;
+                save();
+              }}
             >
               {count}
             </button>
@@ -402,7 +423,10 @@
           options={ACCIDENTALS}
           value={accidental}
           display={(option) => (option === 'parens' ? '(♯)' : option.charAt(0).toUpperCase() + option.slice(1))}
-          onselect={(chosen) => (accidental = chosen)}
+          onselect={(chosen) => {
+            accidental = chosen;
+            save();
+          }}
         />
       </div>
 
@@ -410,7 +434,10 @@
         <span class="field-label">Articulation</span>
         <div class="dots" role="group" aria-label="Articulation">
           {#each ARTICULATIONS as mark (mark)}
-            <button type="button" class="mark" aria-pressed={marks.includes(mark)} onclick={() => toggleMark(mark)}>
+            <button type="button" class="mark" aria-pressed={marks.includes(mark)} onclick={() => {
+                toggleMark(mark);
+                save();
+              }}>
               {mark.charAt(0).toUpperCase() + mark.slice(1)}
             </button>
           {/each}
@@ -422,7 +449,10 @@
         <input
           type="checkbox"
           checked={spellingPinned}
-          onchange={(event) => (spellingPinned = (event.currentTarget as HTMLInputElement).checked)}
+          onchange={(event) => {
+            spellingPinned = (event.currentTarget as HTMLInputElement).checked;
+            save();
+          }}
         />
         <span class="pin-text">
           Pin spelling</span>
@@ -431,6 +461,9 @@
 </div>
     {/if}
 
+    <details class="insp-more" bind:open={moreOpen}>
+      <summary>More</summary>
+      <div class="more-body">
     {#if ondynamic !== undefined}
       <div class="field">
         <span class="field-head"><span class="field-label">Dynamic</span><InfoTip label="What this does"><p>Drawn under the staff at this {selection.kind}. Applies at once (<code>dynamic set</code>).</p></InfoTip></span>
@@ -828,6 +861,9 @@
       </div>
     {/if}
 
+      </div>
+    </details>
+
     {#if tieHint !== null}
       <p class="inspector-note">{tieHint}</p>
     {/if}
@@ -837,12 +873,8 @@
     {/if}
 
     <div class="inspector-actions">
-      <button type="button" class="btn btn-save" disabled={saving} onclick={save}>
-        {saving ? 'Saving…' : 'Save'}
-      </button>
-      <button type="button" class="btn btn-cancel" disabled={saving} onclick={ondeselect}>
-        Deselect
-      </button>
+      <button type="button" class="btn btn-cancel" onclick={ondeselect}>Done</button>
+      {#if saving}<span class="saving" role="status">Saving…</span>{/if}
     </div>
   {/if}
 </div>
@@ -1093,5 +1125,32 @@
   }
   .conflict .btn-reload:hover {
     filter: brightness(1.08);
+  }
+  .insp-more > summary {
+    cursor: pointer;
+    list-style: none;
+    font-size: 12px;
+    color: var(--ink-soft);
+    padding: 4px 0;
+  }
+  .insp-more > summary::-webkit-details-marker {
+    display: none;
+  }
+  .insp-more > summary::before {
+    content: '+ ';
+  }
+  .insp-more[open] > summary::before {
+    content: '− ';
+  }
+  .more-body {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    margin-top: 8px;
+  }
+  .saving {
+    align-self: center;
+    font-size: 12px;
+    color: var(--ink-soft);
   }
 </style>

@@ -85,7 +85,7 @@ describe('editing a second staff and a second voice in the browser (slice 5b)', 
       await page.getByLabel('Pitch').waitFor({ timeout: 5_000 });
       await expect.poll(() => page.getByTestId('active-lane').textContent()).toContain('Staff 2');
       await page.getByLabel('Pitch').fill('D3');
-      await page.getByRole('button', { name: 'Save' }).click();
+      await page.getByLabel('Pitch').press('Enter'); // a text field writes on Enter or blur (SIB2-329)
 
       await expect.poll(() => pitchText(laneItems(id, 2, 1)[0])).toBe('D3');
       // Nothing leaked into the top staff.
@@ -105,7 +105,7 @@ describe('editing a second staff and a second voice in the browser (slice 5b)', 
       await page.getByLabel('Pitch').waitFor({ timeout: 5_000 });
       await expect.poll(() => page.getByTestId('active-lane').textContent()).toContain('Voice 2');
       await page.getByLabel('Pitch').fill('A4');
-      await page.getByRole('button', { name: 'Save' }).click();
+      await page.getByLabel('Pitch').press('Enter');
 
       await expect.poll(() => pitchText(laneItems(id, 1, 2)[0])).toBe('A4');
       expect(pitchText(laneItems(id, 1, 1)[0])).toBe('C5');
@@ -122,7 +122,6 @@ describe('editing a second staff and a second voice in the browser (slice 5b)', 
       await click(page, laneNoteTarget(score, 1, 1, 'rest'));
       await page.getByRole('group', { name: 'Rest value' }).waitFor({ timeout: 5_000 });
       await page.getByRole('group', { name: 'Rest value' }).getByRole('button', { name: '2', exact: true }).click();
-      await page.getByRole('button', { name: 'Save' }).click();
 
       await expect
         .poll(() => laneItems(id, 2, 1).find((item) => item.kind === 'rest')?.duration?.value)
