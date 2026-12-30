@@ -41,9 +41,12 @@
       </span>
     {/if}
   </nav>
-  <div class="host" title={reachable ? `connected to ${label}` : `no answer from ${label}`}>
-    <span class="dot" class:down={!reachable} aria-hidden="true"></span><span class="address">{label}</span>
-  </div>
+  <!-- The address is a developer's detail: it shows only when the server stops answering, which is the one time it helps (SIB2-333). -->
+  {#if !reachable}
+    <div class="host" title={`no answer from ${label}`}>
+      <span class="dot down" aria-hidden="true"></span><span class="address">{label}</span>
+    </div>
+  {/if}
   {@render account?.()}
 </header>
 
@@ -62,10 +65,10 @@
   }
 
   .mark {
-    font-family: var(--mono);
+    font-family: var(--ui);
     font-size: 12px;
-    letter-spacing: 0.13em;
-    text-transform: uppercase;
+    letter-spacing: 0.01em;
+    text-transform: none;
     color: var(--ink);
     font-weight: 600;
   }
@@ -87,8 +90,8 @@
     padding: 0;
     cursor: pointer;
     font-size: 12px;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    letter-spacing: 0.01em;
+    text-transform: none;
     color: var(--ink-faint);
   }
   .crumb-btn:hover {
@@ -118,9 +121,9 @@
   }
 
   .host {
-    font-size: 11px;
+    font-size: 12px;
     color: var(--ink-faint);
-    letter-spacing: 0.05em;
+    letter-spacing: 0.01em;
     display: flex;
     align-items: center;
     gap: 7px;

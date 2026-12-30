@@ -73,6 +73,33 @@ describe('undo and redo in the browser (V8a)', () => {
     }
   });
 
+  it('has visible Undo and Redo buttons that follow what can be undone (SIB2-327)', async () => {
+    const id = 'e2e-undo-buttons';
+    authorEightInOneBatch(id);
+    const page = await openScore(id);
+    try {
+      await expect.poll(() => railVersion(page)).toBe('v2');
+      const undo = page.getByRole('button', { name: 'Undo', exact: true });
+      const redo = page.getByRole('button', { name: 'Redo', exact: true });
+      expect(await undo.isEnabled()).toBe(true);
+      expect(await redo.isEnabled()).toBe(false);
+
+      await undo.click();
+      await expect.poll(() => railVersion(page)).toBe('v3');
+      expect(noteCount(id)).toBe(0);
+      // Back at the floor: nothing more to undo, but the batch can come back.
+      await expect.poll(() => undo.isEnabled()).toBe(false);
+      expect(await redo.isEnabled()).toBe(true);
+
+      await redo.click();
+      await expect.poll(() => railVersion(page)).toBe('v4');
+      expect(noteCount(id)).toBe(8);
+      await expect.poll(() => redo.isEnabled()).toBe(false);
+    } finally {
+      await page.close();
+    }
+  });
+
   it('does nothing on ctrl-Z at the undo floor, and does not error', async () => {
     const id = 'e2e-undo-floor';
     stack.cli(['new', '--id', id, '--title', 'Floor', '--key', 'C', '--bars', '4']);

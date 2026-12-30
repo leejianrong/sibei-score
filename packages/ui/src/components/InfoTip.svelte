@@ -44,8 +44,33 @@
     border-radius: 50%;
     background: transparent;
     color: var(--ink-faint);
-    font: italic 600 11px/1 var(--serif);
+    font: italic 600 12px/1 var(--serif);
     cursor: pointer;
+    /* Default hidden (SIB2-335): the explanation is one interaction away, so thirty (i) marks do not sit on the rail.
+       It shows when the panel or field it belongs to is pointed at or focused, always on a touch screen, and on keyboard focus. */
+    opacity: 0;
+    transition: opacity 120ms ease;
+  }
+  :global(.rail-panel:hover) .tip-btn,
+  :global(.rail-panel:focus-within) .tip-btn,
+  :global(.field:hover) .tip-btn,
+  :global(.field:focus-within) .tip-btn,
+  :global(.field-head:hover) .tip-btn,
+  :global(.insp-head:hover) .tip-btn,
+  :global(.group:hover) .tip-btn,
+  .tip-btn:hover,
+  .tip-btn:focus-visible {
+    opacity: 1;
+  }
+  @media (hover: none) {
+    .tip-btn {
+      opacity: 1;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .tip-btn {
+      transition: none;
+    }
   }
   .tip-btn:hover {
     color: var(--ink);
@@ -64,7 +89,7 @@
     background: var(--paper);
     color: var(--ink);
     box-shadow: 0 6px 18px rgba(20, 18, 12, 0.16);
-    font: 12px/1.5 var(--mono);
+    font: 12px/1.5 var(--ui);
   }
   .tip-card :global(dl) {
     display: grid;
@@ -90,6 +115,6 @@
   }
   .tip-card :global(code) {
     color: var(--accent);
-    font-size: 11px;
+    font-size: 12px;
   }
 </style>

@@ -259,7 +259,10 @@
   let draftTitle = $state('');
   let draftKey = $state('C');
   let draftTime = $state('4/4');
-  let draftBars = $state(32);
+  /** Filter and sort only earn their space once a library is long enough to scroll (SIB2-333). */
+  const FILTER_FROM = 5;
+  let moreMenu = $state<HTMLDetailsElement | null>(null);
+  let draftBars = $state(16);
   let draftPickup = $state(false);
   let draftInstruments = $state<string[]>([]);
   let createError = $state<string | null>(null);
@@ -350,23 +353,27 @@
       </span>
       {#if failure === null}
         <button class="import-btn primary" onclick={() => (creating = !creating)} aria-expanded={creating}>New chart</button>
-        <button class="import-btn" onclick={() => fileInput?.click()} disabled={importing}>
-          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true">
-            <path d="M8 10.5V2.5M5 5.5 8 2.5l3 3M2.5 10v2.5a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1V10" />
-          </svg>
-          {importing ? 'Importing…' : photoImport ? 'Import a photo' : 'Import a file'}
-        </button>
-        <label class="split-label" title="Where a piano file's hands pivot: a MIDI number or a pitch. Blank is middle C.">
-          <span>Piano split</span>
-          <input
-            class="split-input"
-            aria-label="Hand split for a piano file"
-            placeholder="C4"
-            title="Where a piano file's hands pivot: a MIDI number or a pitch. Blank is middle C."
-            bind:value={splitText}
-          />
-        </label>
-        <a class="import-btn" href={hashOf(AUDIO)}>Transcribe audio</a>
+        <details class="more" bind:this={moreMenu}>
+          <summary class="import-btn">More</summary>
+          <div class="more-panel">
+            <button class="import-btn" onclick={() => { moreMenu?.removeAttribute('open'); fileInput?.click(); }} disabled={importing}>
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true">
+                <path d="M8 10.5V2.5M5 5.5 8 2.5l3 3M2.5 10v2.5a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1V10" />
+              </svg>
+              {importing ? 'Importing…' : photoImport ? 'Import a photo' : 'Import a file'}
+            </button>
+            <a class="import-btn" href={hashOf(AUDIO)}>Transcribe audio</a>
+            <label class="split-label" title="Where a piano file's hands pivot: a MIDI number or a pitch. Blank is middle C.">
+              <span>Piano split</span>
+              <input
+                class="split-input"
+                aria-label="Hand split for a piano file"
+                placeholder="C4"
+                bind:value={splitText}
+              />
+            </label>
+          </div>
+        </details>
       {/if}
     </div>
   </div>
@@ -437,6 +444,7 @@
       </button>
     </div>
   {:else}
+    {#if (charts?.length ?? 0) > FILTER_FROM}
     <div class="search-wrap">
       <svg
         class="search-glyph"
@@ -470,6 +478,8 @@
         </select>
       </label>
     </div>
+
+    {/if}
 
     {#if actionError !== null}
       <div class="action-error" role="alert">{actionError}</div>
@@ -573,19 +583,19 @@
   }
 
   .lib-title {
-    font-family: var(--mono);
+    font-family: var(--ui);
     font-size: 12px;
-    letter-spacing: 0.15em;
-    text-transform: uppercase;
+    letter-spacing: 0.01em;
+    text-transform: none;
     color: var(--ink-soft);
     margin: 0;
     font-weight: 600;
   }
 
   .lib-count {
-    font-size: 11px;
+    font-size: 12px;
     color: var(--ink-faint);
-    letter-spacing: 0.05em;
+    letter-spacing: 0.01em;
     font-variant-numeric: tabular-nums;
   }
 
@@ -615,10 +625,10 @@
     background: var(--panel-2);
     border: 1px solid var(--rule);
     border-radius: 3px;
-    font-family: var(--mono);
-    font-size: 10.5px;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    font-family: var(--ui);
+    font-size: 12px;
+    letter-spacing: 0.01em;
+    text-transform: none;
     color: var(--ink-soft);
     padding: 6px 12px;
     cursor: pointer;
@@ -629,8 +639,8 @@
     background: var(--panel-2);
     border: 1px solid var(--rule);
     border-radius: 3px;
-    font-family: var(--mono);
-    font-size: 10.5px;
+    font-family: var(--ui);
+    font-size: 12px;
     color: var(--ink-soft);
     padding: 6px 8px;
   }
@@ -663,14 +673,40 @@
     color: var(--accent);
     border-color: var(--accent);
   }
+  .more {
+    position: relative;
+  }
+  .more > summary {
+    list-style: none;
+    cursor: pointer;
+  }
+  .more > summary::-webkit-details-marker {
+    display: none;
+  }
+  .more-panel {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 6px);
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    min-width: 200px;
+    padding: 10px;
+    background: var(--panel);
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    box-shadow: 0 6px 18px rgb(0 0 0 / 12%);
+  }
   .split-label {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    font-family: var(--mono);
-    font-size: 10.5px;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    font-family: var(--ui);
+    font-size: 12px;
+    letter-spacing: 0.01em;
+    text-transform: none;
     color: var(--ink-soft);
   }
   .new-chart {
@@ -688,10 +724,10 @@
     display: flex;
     flex-direction: column;
     gap: 4px;
-    font-family: var(--mono);
-    font-size: 10px;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    font-family: var(--ui);
+    font-size: 12px;
+    letter-spacing: 0.01em;
+    text-transform: none;
     color: var(--ink-soft);
   }
   .nc-field input,
@@ -817,10 +853,10 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    font-family: var(--mono);
-    font-size: 10px;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    font-family: var(--ui);
+    font-size: 12px;
+    letter-spacing: 0.01em;
+    text-transform: none;
     color: var(--ink-faint);
   }
   .sort select {
@@ -839,9 +875,9 @@
     background: none;
     border: 0;
     cursor: pointer;
-    font-size: 11px;
-    letter-spacing: 0.09em;
-    text-transform: uppercase;
+    font-size: 12px;
+    letter-spacing: 0.01em;
+    text-transform: none;
     color: var(--ink-faint);
     padding: 2px 4px;
   }
@@ -932,8 +968,8 @@
     color: var(--ink-soft);
   }
   .row-id {
-    font-family: var(--mono);
-    font-size: 10.5px;
+    font-family: var(--ui);
+    font-size: 12px;
     color: var(--ink-faint);
     letter-spacing: 0.02em;
   }
@@ -950,7 +986,7 @@
   }
 
   .key-chip {
-    font-family: var(--mono);
+    font-family: var(--ui);
     font-size: 12px;
     font-weight: 600;
     letter-spacing: 0.02em;
@@ -985,10 +1021,10 @@
     background: none;
     border: 1px solid transparent;
     border-radius: 3px;
-    font-family: var(--mono);
-    font-size: 10.5px;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    font-family: var(--ui);
+    font-size: 12px;
+    letter-spacing: 0.01em;
+    text-transform: none;
     color: var(--ink-faint);
     padding: 5px 9px;
     cursor: pointer;
@@ -1032,8 +1068,8 @@
     align-items: center;
     gap: 10px;
     justify-self: end;
-    font-family: var(--mono);
-    font-size: 11px;
+    font-family: var(--ui);
+    font-size: 12px;
   }
   .confirm .warn {
     font-family: var(--serif);
@@ -1042,10 +1078,10 @@
     color: var(--ink-faint);
   }
   .confirm button {
-    font-family: var(--mono);
-    font-size: 10.5px;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    font-family: var(--ui);
+    font-size: 12px;
+    letter-spacing: 0.01em;
+    text-transform: none;
     border-radius: 3px;
     padding: 5px 11px;
     cursor: pointer;
@@ -1082,10 +1118,10 @@
     }
   }
   .fresh-tag {
-    font-family: var(--mono);
+    font-family: var(--ui);
     font-size: 9.5px;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
+    letter-spacing: 0.01em;
+    text-transform: none;
     color: var(--accent);
     border: 1px solid var(--accent);
     border-radius: 2px;

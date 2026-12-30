@@ -255,7 +255,7 @@
   .nudge-right { grid-column: 3; grid-row: 2; }
   .nudge-readout {
     flex: 1;
-    font-family: var(--mono);
+    font-family: var(--ui);
     font-size: 11.5px;
     color: var(--ink-soft);
     font-variant-numeric: tabular-nums;
@@ -292,7 +292,7 @@
     font-weight: 600;
   }
   .insp-addr {
-    font-size: 11px;
+    font-size: 12px;
     color: var(--ink-faint);
     font-variant-numeric: tabular-nums;
   }
@@ -309,13 +309,13 @@
     gap: 8px;
   }
   .field-label {
-    font-size: 10.5px;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    font-size: 12px;
+    letter-spacing: 0.01em;
+    text-transform: none;
     color: var(--ink-faint);
   }
   .field-error {
-    font-size: 11px;
+    font-size: 12px;
     color: var(--flag);
     margin: 0;
   }
@@ -326,7 +326,7 @@
     border-left: 2px solid var(--accent);
     padding: 9px 11px;
     font-size: 16px;
-    font-family: var(--mono);
+    font-family: var(--ui);
     color: var(--ink);
     width: 100%;
   }
@@ -346,9 +346,9 @@
     line-height: 1.5;
   }
   .tag {
-    font-size: 10px;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    font-size: 12px;
+    letter-spacing: 0.01em;
+    text-transform: none;
     padding: 2px 6px;
     white-space: nowrap;
   }
@@ -375,9 +375,9 @@
     border: 1px solid var(--rule-soft);
   }
   .plabel {
-    font-size: 10px;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    font-size: 12px;
+    letter-spacing: 0.01em;
+    text-transform: none;
     color: #6b6f77;
   }
   /* The preview is real engraver markup; force the ink dark so it never dims to the dark theme's
@@ -405,12 +405,12 @@
     flex: 1;
     padding: 9px 10px;
     font-size: 12px;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
+    letter-spacing: 0.01em;
+    text-transform: none;
     font-weight: 600;
     cursor: pointer;
     border: 1px solid transparent;
-    font-family: var(--mono);
+    font-family: var(--ui);
   }
   .btn:disabled {
     opacity: 0.6;
@@ -493,8 +493,8 @@
     border: 0;
     padding: 8px 14px;
     font-size: 11.5px;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
+    letter-spacing: 0.01em;
+    text-transform: none;
     font-weight: 600;
     cursor: pointer;
   }

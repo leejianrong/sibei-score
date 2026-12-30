@@ -61,4 +61,20 @@ describe('the no-sections advisory in the score rail (V14)', () => {
       await page.close();
     }
   });
+
+  it('quiets the short-bar flag on a chart someone is typing (SIB2-334)', async () => {
+    const id = 'e2e-quiet-flag';
+    stack.cli(['new', '--id', id, '--title', 'Quiet', '--key', 'C', '--bars', '4']);
+    stack.cli(['note', 'add', id, 'bar1.beat1', '--pitch', 'C5', '--dur', '4']);
+    const page = await openScore(id);
+    try {
+      await expect.poll(() => railVersion(page)).toBe('v2');
+      // One quarter in a 4/4 bar does not fill it, and an authored chart says so without the alarm.
+      await expect.poll(() => page.locator('.review-flag.quiet').count()).toBe(1);
+      expect(await page.locator('.review-flag').textContent()).toContain('does not fill the meter');
+      expect(await page.getByRole('heading', { name: 'Review' }).count()).toBe(0);
+    } finally {
+      await page.close();
+    }
+  });
 });
