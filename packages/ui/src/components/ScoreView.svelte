@@ -1583,14 +1583,15 @@
    * does), which keeps two text fields meaning exactly one thing.
    */
   async function handleStructureSave(edits: StructureEdits): Promise<void> {
+    // Each control saves as it changes (SIB2-325), so a second change can arrive while the first is in flight:
+    // wait for it, then diff against the bar the re-read produced, or its stale version would raise a false conflict.
+    for (let waited = 0; saving && waited < 10_000; waited += 20) await new Promise((resolve) => setTimeout(resolve, 20));
     if (score === null || barStructure === null) return;
     const operations = structureOps(barStructure, edits);
     // Nothing changed: skip the round trip rather than post an empty batch (the server refuses one).
-    if (operations.length === 0) {
-      deselect();
-      return;
-    }
-    await runOps(operations);
+    if (operations.length === 0) return;
+    // The bar stays selected, so the next control is set without clicking the bar again.
+    if (await runOps(operations, true)) announce('Change saved');
   }
 
   /**
