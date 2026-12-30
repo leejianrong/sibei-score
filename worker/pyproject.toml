@@ -58,4 +58,4 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-packages = ["sibei_omr"]
+packages = ["sibei_omr", "sibei_omr.engines", "sibei_omr.engines.bespoke"]
