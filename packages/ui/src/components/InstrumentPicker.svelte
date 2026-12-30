@@ -60,10 +60,10 @@
   legend {
     padding: 0;
     margin-bottom: 4px;
-    font-family: var(--mono);
-    font-size: 10px;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    font-family: var(--ui);
+    font-size: 12px;
+    letter-spacing: 0.01em;
+    text-transform: none;
     color: var(--ink-soft);
   }
   .hint {

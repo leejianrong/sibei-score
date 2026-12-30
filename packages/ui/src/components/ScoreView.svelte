@@ -27,7 +27,6 @@
   import { applyPartView, writtenPart } from '@sibei/music';
   import {
     ApiError,
-    exportRoute,
     exportUrl,
     FONTS,
     FORMATS,
@@ -429,6 +428,13 @@
   let extraIds = $state<Id[]>([]);
   let conflict = $state(false);
   let saving = $state(false);
+  // Undo and Redo in the stage bar (SIB2-327). After a move the server says what is left (`canUndo`/`canRedo`); until
+  // then Undo is inferred from the version (a chart past v1 has an edit to take back) and Redo is off, because any new
+  // edit drops what was undone. `undoNote` names a folded burst ("9 notes") so the button says what one press reverses.
+  let canUndoServer = $state<boolean | null>(null);
+  let canRedoServer = $state(false);
+  let undoNote = $state<string | null>(null);
+  const undoEnabled = $derived(canUndoServer ?? version > 1);
   let saveError = $state<string | null>(null);
   // Connection loss (SIB2-266): the live stream is down, or a write got no answer. The banner is sticky under the
   // top bar, so it is in view whatever is scrolled; the failed batch is kept so Retry sends exactly it again.
@@ -568,7 +574,6 @@
   );
   const review = $derived(score === null ? null : reviewSummary(score));
   const bars = $derived(score === null ? 0 : score.bars.filter((bar) => bar.number !== 0).length);
-  const route = $derived(exportRoute({ format, paper, font, instrument, ...(view === null ? {} : { view: view.name }), pageNumbers, blankStaves, written: written && hasTransposingPart, barNumbers }));
   const formatLabel = $derived(FORMATS.find((f) => f.value === format)?.label ?? 'PDF');
 
   // The same font metrics `pages` above just rendered from — hit-testing calls the engraver's
@@ -1309,6 +1314,13 @@
     };
   });
 
+  /** Leave a part view for the concert score, where editing is on again (SIB2-332). */
+  function backToConcert(): void {
+    instrument = 'concert';
+    activeView = '';
+    written = false;
+  }
+
   function stopNoteInput(): void {
     void flushBurst();
     noteInput = null;
@@ -1362,6 +1374,7 @@
         if (score === null || at === null || count < 2 || at !== version) return;
         try {
           await groupScore(score.id, count, at);
+          undoNote = `${count} notes`;
           await load();
         } catch {
           // Someone else wrote, or the server would not fold that many: the keys stay undoable one at a time.
@@ -1671,6 +1684,9 @@
     try {
       await submitOps(score.id, { operations, expectedVersion: version });
       writeFailure = null;
+      canUndoServer = true;
+      canRedoServer = false;
+      if (!burst) undoNote = null;
       await load();
       // A chord is built a pitch at a time (SIB2-243), so adding or removing one keeps the chord selected.
       if (!keepSelection) {
@@ -1721,7 +1737,10 @@
     saving = true;
     saveError = null;
     try {
-      await (direction === 'undo' ? undoScore : redoScore)(score.id, version);
+      const moved = await (direction === 'undo' ? undoScore : redoScore)(score.id, version);
+      canUndoServer = moved.canUndo;
+      canRedoServer = moved.canRedo;
+      undoNote = null;
       writeFailure = null;
       await load();
       deselect();
@@ -2149,13 +2168,15 @@
 
       {#if (review !== null && review.anythingFlagged) || (review !== null && review.showNoSectionsAdvisory)}
         <div class="group">
-          <h3>Review</h3>
+          <!-- A drafted import is something to review, so it keeps its heading and its alarm. A chart someone is typing is
+               allowed to have a short bar for a while (a pickup, a bar half done): that gets a quiet line (SIB2-334). -->
+          {#if hasSource}<h3>Review</h3>{/if}
           {#if review !== null && review.anythingFlagged}
             <!-- The wording is the model's, not this component's: `reviewSummary` is what the text
                  projection prints too, so the two surfaces cannot describe a chart in two vocabularies.
                  `anythingFlagged` is the model's single answer (KAN-597). Nothing flagged says nothing. -->
-            <div class="review-flag">
-              <span class="bang">!</span>{review.meterNote ?? NEEDS_REVIEW}
+            <div class="review-flag" class:quiet={!hasSource}>
+              <span class="bang">{hasSource ? '!' : '·'}</span>{review.meterNote ?? NEEDS_REVIEW}
               {#if review.invalidBars.length > 0}
                 <span class="bars">{formatBarRanges(review.invalidBars)}</span>
               {/if}
@@ -2498,7 +2519,7 @@
             </div>
           {/if}
           <input
-            class="key-select"
+            class="part-select part-name"
             type="text"
             maxlength="40"
             placeholder="Save as part view"
@@ -2506,7 +2527,7 @@
             bind:value={viewDraftName}
           />
           <div class="transpose-row">
-            <select class="key-select" aria-label="Bars to a line for the part view" bind:value={viewDraftBars}>
+            <select class="part-select" aria-label="Bars to a line for the part view" bind:value={viewDraftBars}>
               <option value="">Chart's lines</option>
               {#each [1, 2, 3, 4, 5, 6, 7, 8] as count (count)}
                 <option value={String(count)}>{count} a line</option>
@@ -2515,14 +2536,6 @@
             <button type="button" class="transpose-btn" aria-label="Keep part view" disabled={saving || viewDraftName.trim() === ''} onclick={handleSavePartView}>Keep</button>
           </div>
         </div>
-        {#if !editable}
-          <!-- The part is drawn from the concert score by the same transform the export runs, so it
-               is a true preview — but a preview, so the sheet says so and editing is off. -->
-          <p class="control-note preview-note">
-            Previewing the {view !== null ? view.name : INSTRUMENTS.find((o) => o.value === instrument)?.label} part — a view,
-            nothing stored. Switch to <b>Concert score</b> to edit.
-          </p>
-        {/if}
       </RailPanel>
 
       {#if playChannels.length > 0 && canPlay()}
@@ -2606,12 +2619,6 @@
             {/each}
           </select>
         {/if}
-        <!-- The route, not the instance: the id is already in the facts above, and a
-             40-character id wraps this column into nonsense. -->
-        <p class="url">
-          <span class="u-path">{route.path}</span>
-          <span class="u-q">{route.query}</span>
-        </p>
       </RailPanel>
     </div>
     </aside>
@@ -2627,6 +2634,13 @@
       {/if}
       <div class="stage" style="--sheet-w: {(SHEET_WIDTH * zoom) / 100}px">
         <div class="stage-inner">
+          {#if !editable}
+            <!-- A part is a view of the concert score, so editing is off; say so where the sheet is, with the way out (SIB2-332). -->
+            <div class="part-banner" role="status">
+              <span>Viewing as <b>{view !== null ? view.name : INSTRUMENTS.find((o) => o.value === instrument)?.label}</b> · read-only</span>
+              <button type="button" class="stage-toggle" onclick={backToConcert}>Back to concert</button>
+            </div>
+          {/if}
           <div class="stage-bar">
             <span>
               {pages.length} {pages.length === 1 ? 'page' : 'pages'}
@@ -2635,6 +2649,26 @@
               {#if !editable}· <span class="part-flag">{view !== null ? view.name : INSTRUMENTS.find((o) => o.value === instrument)?.label} part</span>{/if}
             </span>
             {#if editable}
+              <button
+                type="button"
+                class="stage-toggle"
+                aria-label={undoNote === null ? 'Undo' : `Undo ${undoNote}`}
+                title="Undo (Ctrl+Z)"
+                disabled={!undoEnabled || saving}
+                onclick={() => void runMove('undo')}
+              >
+                Undo{undoNote === null ? '' : ` ${undoNote}`}
+              </button>
+              <button
+                type="button"
+                class="stage-toggle"
+                aria-label="Redo"
+                title="Redo (Ctrl+Shift+Z)"
+                disabled={!canRedoServer || saving}
+                onclick={() => void runMove('redo')}
+              >
+                Redo
+              </button>
               <button
                 type="button"
                 class="stage-toggle"
@@ -2846,7 +2880,7 @@
   }
   .quote-btn {
     font: inherit;
-    font-size: 11px;
+    font-size: 12px;
     padding: 3px 9px;
     border: 1px solid var(--rule);
     border-radius: 5px;
@@ -2917,9 +2951,9 @@
     padding-top: 15px;
   }
   .group > h3 {
-    font-size: 10.5px;
-    letter-spacing: 0.15em;
-    text-transform: uppercase;
+    font-size: 12px;
+    letter-spacing: 0.01em;
+    text-transform: none;
     color: var(--ink-faint);
     margin: 0 0 10px;
     font-weight: 600;
@@ -2934,6 +2968,16 @@
     font-size: 12px;
     line-height: 1.55;
   }
+  .review-flag.quiet {
+    background: none;
+    border-left: 0;
+    padding: 0;
+    color: var(--ink-soft);
+  }
+  .review-flag.quiet .bang {
+    color: var(--ink-faint);
+    font-weight: 400;
+  }
   .review-flag .bang {
     color: var(--flag);
     font-weight: 700;
@@ -2943,7 +2987,7 @@
     display: block;
     margin-top: 6px;
     color: var(--ink-faint);
-    font-size: 11px;
+    font-size: 12px;
     letter-spacing: 0.03em;
   }
   /* An advisory, not a flag: muted, no alarm wash, and separated from the flag block above so it
@@ -2988,17 +3032,10 @@
   }
 
   .control-note {
-    font-size: 11px;
+    font-size: 12px;
     color: var(--ink-faint);
     line-height: 1.5;
     margin: 0;
-  }
-  .preview-note {
-    color: var(--flag);
-  }
-  .preview-note b {
-    color: var(--ink);
-    font-weight: 600;
   }
 
   /* Transpose (V6e). A key picker and a committing button — deliberately not a segmented control,
@@ -3010,7 +3047,7 @@
     border: 1px solid var(--rule);
     color: var(--ink);
     padding: 7px 9px;
-    font-family: var(--mono);
+    font-family: var(--ui);
     font-size: 12px;
     resize: vertical;
     margin-bottom: 8px;
@@ -3052,7 +3089,7 @@
     border: 1px solid var(--rule);
     color: var(--ink);
     padding: 7px 9px;
-    font-family: var(--mono);
+    font-family: var(--ui);
     font-size: 12px;
     cursor: pointer;
   }
@@ -3066,9 +3103,9 @@
     color: var(--on-accent);
     border: 0;
     padding: 7px 12px;
-    font-size: 11px;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+    font-size: 12px;
+    letter-spacing: 0.01em;
+    text-transform: none;
     font-weight: 600;
     cursor: pointer;
     white-space: nowrap;
@@ -3103,8 +3140,8 @@
     margin-top: 12px;
     cursor: pointer;
     font-size: 12px;
-    letter-spacing: 0.09em;
-    text-transform: uppercase;
+    letter-spacing: 0.01em;
+    text-transform: none;
     font-weight: 600;
     color: var(--on-accent);
     text-decoration: none;
@@ -3113,21 +3150,6 @@
     filter: brightness(1.08);
   }
 
-  .url {
-    font-size: 10.5px;
-    color: var(--ink-faint);
-    margin: 8px 0 0;
-    line-height: 1.6;
-  }
-  .url span {
-    display: block;
-  }
-  .url .u-path {
-    word-break: break-all;
-  }
-  .url .u-q {
-    color: var(--ink-soft);
-  }
 
   /* The right-hand area. For most charts it is just the stage and behaves exactly as before (the
      page body scrolls). For a chart with its scan shown (V14b) it becomes a two-column review: the
@@ -3160,12 +3182,16 @@
     border: 1px solid var(--rule);
     color: var(--ink-soft);
     padding: 4px 10px;
-    font-size: 10.5px;
-    letter-spacing: 0.05em;
+    font-size: 12px;
+    letter-spacing: 0.01em;
     cursor: pointer;
-    text-transform: uppercase;
+    text-transform: none;
   }
   .scan-toggle:hover,
+  .stage-toggle:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
   .stage-toggle:hover {
     color: var(--accent);
     border-color: var(--accent);
@@ -3187,7 +3213,7 @@
     border: 1px solid var(--rule);
     color: var(--ink-soft);
     padding: 3px 6px;
-    font-size: 10.5px;
+    font-size: 12px;
     cursor: pointer;
   }
   .reparse-btn {
@@ -3195,10 +3221,10 @@
     border: 1px solid var(--rule);
     color: var(--ink-soft);
     padding: 4px 10px;
-    font-size: 10.5px;
-    letter-spacing: 0.05em;
+    font-size: 12px;
+    letter-spacing: 0.01em;
     cursor: pointer;
-    text-transform: uppercase;
+    text-transform: none;
   }
   .reparse-btn:hover:not(:disabled) {
     color: var(--accent);
@@ -3210,7 +3236,7 @@
   }
   .reparse-error {
     color: var(--danger, #b00020);
-    font-size: 10.5px;
+    font-size: 12px;
     max-width: 22ch;
   }
 
@@ -3244,6 +3270,22 @@
     box-shadow: var(--sheet-shadow);
     letter-spacing: normal;
   }
+  .part-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 10px;
+    padding: 8px 12px;
+    background: var(--panel-2);
+    border: 1px solid var(--rule);
+    border-left: 3px solid var(--accent);
+    font-size: 13px;
+    color: var(--ink);
+  }
+  .part-name {
+    cursor: text;
+  }
   .stage-bar {
     width: 100%;
     display: flex;
@@ -3251,9 +3293,9 @@
     justify-content: flex-end;
     gap: 14px;
     margin-bottom: 18px;
-    font-size: 11px;
+    font-size: 12px;
     color: var(--ink-faint);
-    letter-spacing: 0.05em;
+    letter-spacing: 0.01em;
   }
   .mixer {
     list-style: none;
@@ -3285,8 +3327,8 @@
     height: 22px;
     padding: 0;
     font: inherit;
-    font-family: var(--mono);
-    font-size: 11px;
+    font-family: var(--ui);
+    font-size: 12px;
     color: var(--ink-soft);
     background: none;
     border: 1px solid var(--rule);
@@ -3385,10 +3427,10 @@
       border: 0;
       background: var(--panel);
       color: var(--ink-soft);
-      font-family: var(--mono);
-      font-size: 11px;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
+      font-family: var(--ui);
+      font-size: 12px;
+      letter-spacing: 0.01em;
+      text-transform: none;
       cursor: pointer;
     }
     .grip {

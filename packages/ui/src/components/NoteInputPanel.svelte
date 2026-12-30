@@ -173,7 +173,7 @@
   .key,
   .done {
     font: inherit;
-    font-size: 11px;
+    font-size: 12px;
     display: inline-flex;
     flex-direction: row;
     align-items: center;
@@ -209,7 +209,7 @@
   .problem {
     flex-basis: 100%;
     margin: 0;
-    font-size: 11px;
+    font-size: 12px;
     line-height: 1.6;
     color: var(--ink-faint);
   }

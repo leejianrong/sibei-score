@@ -55,4 +55,27 @@ describe('saved part views (SIB2-314)', () => {
       await page.close();
     }
   });
+
+  it('says a part is read-only where the sheet is, and Back to concert returns to editing (SIB2-332)', async () => {
+    const id = 'e2e-part-banner';
+    stack.cli(['new', '--id', id, '--title', 'Banner', '--bars', '4']);
+    const page = await stack.browser.newPage();
+    try {
+      await page.goto(stack.scoreUrl(id), { waitUntil: 'domcontentloaded' });
+      await page.waitForSelector('.sheet');
+      expect(await page.locator('.part-banner').count()).toBe(0);
+
+      await page.getByLabel('Instrument part').selectOption('bb-trumpet');
+      await expect.poll(() => page.locator('.part-banner').count()).toBe(1);
+      expect(await page.locator('.part-banner').textContent()).toContain('read-only');
+      // No raw API route printed under the Export link any more.
+      expect(await page.getByText('/v1/scores/').count()).toBe(0);
+
+      await page.getByRole('button', { name: 'Back to concert' }).click();
+      await expect.poll(() => page.locator('.part-banner').count()).toBe(0);
+      expect(await page.getByRole('button', { name: 'Note input' }).count()).toBe(1);
+    } finally {
+      await page.close();
+    }
+  });
 });
