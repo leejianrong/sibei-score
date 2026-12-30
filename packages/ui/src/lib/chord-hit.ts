@@ -133,6 +133,27 @@ export function beatSlotAt(page: LayoutPage, point: Point, time: TimeSignature):
   return null;
 }
 
+/** The empty-beat target of a named bar and beat on this page, or `null` when the bar is not on it (SIB2-326). */
+export function beatSlotFor(page: LayoutPage, barNumber: number, beat: number, time: TimeSignature): BeatSlot | null {
+  for (const system of page.systems) {
+    const baseline = system.staveY - system.chordBaselineOffset;
+    for (const bar of system.bars) {
+      if (bar.barNumber !== barNumber) continue;
+      const width = SIZE * 2;
+      return {
+        addr: `bar${bar.barNumber}.beat${trimBeat(beat)}`,
+        barNumber: bar.barNumber,
+        beat,
+        x: beatX(bar, beat, time) - width / 2,
+        y: baseline - RISE,
+        width,
+        height: RISE + SIZE * 0.35,
+      };
+    }
+  }
+  return null;
+}
+
 function noteXByItemId(font: MusicFont, bar: LayoutBar): Map<Id, number> {
   const map = new Map<Id, number>();
   for (const placed of placeItems(font, bar)) {

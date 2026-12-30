@@ -51,7 +51,7 @@
   import type { Point } from '../lib/hit-test.js';
   import { dragOps, dragWords, planDrag } from '../lib/drag.js';
   import type { DragPlan } from '../lib/drag.js';
-  import { beatSlotAt, chordAt, pageChordBoxes } from '../lib/chord-hit.js';
+  import { beatSlotAt, beatSlotFor, chordAt, pageChordBoxes } from '../lib/chord-hit.js';
   import type { ChordBox } from '../lib/chord-hit.js';
   import { barAt, barBoxFor, pageBarBoxes } from '../lib/bar-hit.js';
   import { playbackPlan } from '@sibei/music';
@@ -429,6 +429,13 @@
   let extraIds = $state<Id[]>([]);
   let conflict = $state(false);
   let saving = $state(false);
+  // Undo and Redo in the stage bar (SIB2-327). After a move the server says what is left (`canUndo`/`canRedo`); until
+  // then Undo is inferred from the version (a chart past v1 has an edit to take back) and Redo is off, because any new
+  // edit drops what was undone. `undoNote` names a folded burst ("9 notes") so the button says what one press reverses.
+  let canUndoServer = $state<boolean | null>(null);
+  let canRedoServer = $state(false);
+  let undoNote = $state<string | null>(null);
+  const undoEnabled = $derived(canUndoServer ?? version > 1);
   let saveError = $state<string | null>(null);
   // Connection loss (SIB2-266): the live stream is down, or a write got no answer. The banner is sticky under the
   // top bar, so it is in view whatever is scrolled; the failed batch is kept so Retry sends exactly it again.
@@ -461,6 +468,8 @@
   // fresh by `chordId` on every render (like the note path), so paper/face changes and live updates
   // move it with the ink. In add mode there is no chord yet, so its target box is the beat slot the
   // click resolved to, carried until Save turns it into a real chord.
+  /** Chord entry (SIB2-326): on, the chord field walks beat to beat; any deselect ends it. */
+  let chordMode = $state(false);
   let chordSel = $state<{
     pageIndex: number;
     mode: 'add' | 'edit';
@@ -987,6 +996,7 @@
   }
 
   function deselect(): void {
+    chordMode = false;
     selectedId = null;
     selectedPage = null;
     rangeId = null;
@@ -1359,6 +1369,7 @@
         if (score === null || at === null || count < 2 || at !== version) return;
         try {
           await groupScore(score.id, count, at);
+          undoNote = `${count} notes`;
           await load();
         } catch {
           // Someone else wrote, or the server would not fold that many: the keys stay undoable one at a time.
@@ -1464,6 +1475,66 @@
   async function handleChordSave(text: string, spellingPinned: boolean): Promise<void> {
     if (score === null || chordSel === null) return;
     await runOps([{ type: 'chord.set', target: chordSel.addr, payload: { text, spellingPinned } }]);
+  }
+
+  /** Put the chord field on a beat: the chord already there, or an empty slot. False when the bar is not on a page. */
+  function goToChordSlot(barNumber: number, beat: number): boolean {
+    if (score === null) return false;
+    for (let pageIndex = 0; pageIndex < pages.length; pageIndex++) {
+      const layoutPage = pages[pageIndex]!.layout;
+      const slot = beatSlotFor(layoutPage, barNumber, beat, score.meta.time);
+      if (slot === null) continue;
+      const existing = pageChordBoxes(layoutPage, musicFont).find((box) => !box.plain && box.barNumber === barNumber && box.beat === beat);
+      if (existing !== undefined) selectChord(pageIndex, 'edit', existing.chordId, existing.addr, barNumber, beat, existing.text, existing);
+      else selectChord(pageIndex, 'add', null, slot.addr, barNumber, beat, '', slot);
+      return true;
+    }
+    return false;
+  }
+
+  /** Open chord entry at the selected chord, bar or note, else the first bar (beat 1 of it). */
+  function startChordEntry(): void {
+    if (score === null || !editable || noteInput !== null) return;
+    const bar = chordSel?.barNumber ?? barSel?.barNumber ?? located?.barNumber ?? 1;
+    const beat = chordSel?.beat ?? 1;
+    deselect();
+    if (goToChordSlot(bar, beat)) {
+      chordMode = true;
+      announce('Chord entry');
+    }
+  }
+
+  function stopChordEntry(): void {
+    deselect();
+    announce('Chord entry ended');
+  }
+
+  /**
+   * Space or Tab in the chord field (`step` 1) or Shift+Tab (`-1`): write what was typed, if anything new,
+   * and move to the next beat (the first of the next bar after the last). Past either end it stops.
+   */
+  async function handleChordAdvance(text: string, spellingPinned: boolean, step: 1 | -1): Promise<void> {
+    if (score === null || chordSel === null) return;
+    const { barNumber, beat } = chordSel;
+    if (text !== '' && text !== chordSel.seedText) {
+      const ok = await runOps([{ type: 'chord.set', target: chordSel.addr, payload: { text, spellingPinned } }], true);
+      if (!ok) return;
+    }
+    const beats = score.meta.time.beats;
+    let nextBar = barNumber;
+    let nextBeat = beat + step;
+    if (nextBeat > beats) {
+      nextBar += 1;
+      nextBeat = 1;
+    } else if (nextBeat < 1) {
+      nextBar -= 1;
+      nextBeat = beats;
+    }
+    if (nextBar < 1 || nextBar > score.bars.length || !goToChordSlot(nextBar, nextBeat)) {
+      stopChordEntry();
+      return;
+    }
+    chordMode = true;
   }
 
   /**
@@ -1583,14 +1654,15 @@
    * does), which keeps two text fields meaning exactly one thing.
    */
   async function handleStructureSave(edits: StructureEdits): Promise<void> {
+    // Each control saves as it changes (SIB2-325), so a second change can arrive while the first is in flight:
+    // wait for it, then diff against the bar the re-read produced, or its stale version would raise a false conflict.
+    for (let waited = 0; saving && waited < 10_000; waited += 20) await new Promise((resolve) => setTimeout(resolve, 20));
     if (score === null || barStructure === null) return;
     const operations = structureOps(barStructure, edits);
     // Nothing changed: skip the round trip rather than post an empty batch (the server refuses one).
-    if (operations.length === 0) {
-      deselect();
-      return;
-    }
-    await runOps(operations);
+    if (operations.length === 0) return;
+    // The bar stays selected, so the next control is set without clicking the bar again.
+    if (await runOps(operations, true)) announce('Change saved');
   }
 
   /**
@@ -1607,6 +1679,9 @@
     try {
       await submitOps(score.id, { operations, expectedVersion: version });
       writeFailure = null;
+      canUndoServer = true;
+      canRedoServer = false;
+      if (!burst) undoNote = null;
       await load();
       // A chord is built a pitch at a time (SIB2-243), so adding or removing one keeps the chord selected.
       if (!keepSelection) {
@@ -1657,7 +1732,10 @@
     saving = true;
     saveError = null;
     try {
-      await (direction === 'undo' ? undoScore : redoScore)(score.id, version);
+      const moved = await (direction === 'undo' ? undoScore : redoScore)(score.id, version);
+      canUndoServer = moved.canUndo;
+      canRedoServer = moved.canRedo;
+      undoNote = null;
       writeFailure = null;
       await load();
       deselect();
@@ -1734,6 +1812,11 @@
       case 'note-input':
         event?.preventDefault();
         startNoteInput();
+        return;
+      case 'chord-entry':
+        event?.preventDefault();
+        if (chordMode) stopChordEntry();
+        else startChordEntry();
         return;
       case 'select-all':
         event?.preventDefault();
@@ -1936,6 +2019,8 @@
               {saving}
               error={saveError}
               onsave={handleChordSave}
+              onadvance={handleChordAdvance}
+              entry={chordMode}
               onremove={handleChordRemove}
               onnudge={handleChordNudge}
               ondeselect={deselect}
@@ -2569,10 +2654,38 @@
               <button
                 type="button"
                 class="stage-toggle"
+                aria-label={undoNote === null ? 'Undo' : `Undo ${undoNote}`}
+                title="Undo (Ctrl+Z)"
+                disabled={!undoEnabled || saving}
+                onclick={() => void runMove('undo')}
+              >
+                Undo{undoNote === null ? '' : ` ${undoNote}`}
+              </button>
+              <button
+                type="button"
+                class="stage-toggle"
+                aria-label="Redo"
+                title="Redo (Ctrl+Shift+Z)"
+                disabled={!canRedoServer || saving}
+                onclick={() => void runMove('redo')}
+              >
+                Redo
+              </button>
+              <button
+                type="button"
+                class="stage-toggle"
                 aria-pressed={noteInput !== null}
                 onclick={() => (noteInput === null ? startNoteInput() : stopNoteInput())}
               >
                 Note input
+              </button>
+              <button
+                type="button"
+                class="stage-toggle"
+                aria-pressed={chordMode}
+                onclick={() => (chordMode ? stopChordEntry() : startChordEntry())}
+              >
+                Chords
               </button>
             {/if}
             <button type="button" class="stage-toggle" aria-label="Keyboard shortcuts" onclick={() => (showShortcuts = true)}>?</button>
@@ -3099,6 +3212,10 @@
     text-transform: uppercase;
   }
   .scan-toggle:hover,
+  .stage-toggle:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
   .stage-toggle:hover {
     color: var(--accent);
     border-color: var(--accent);

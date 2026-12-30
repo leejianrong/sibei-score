@@ -31,6 +31,7 @@ export type ChartAction =
   | 'voice-3'
   | 'voice-4'
   | 'note-input'
+  | 'chord-entry'
   | 'play';
 
 // ---------------------------------------------------------------------------
@@ -267,6 +268,7 @@ export const BINDINGS: readonly Binding[] = [
   binding('help', 'Show keyboard shortcuts', ['?'], 'This list', true),
   binding('palette', 'Open the command palette', ['Mod+K'], 'Search every command and shortcut', true),
   binding('note-input', 'Start note input', ['N'], 'Start note input (at the selected note or bar)', false),
+  binding('chord-entry', 'Enter chords', ['C'], 'Type chord symbols beat by beat: Space next beat, Shift+Tab back, Enter done', false),
   binding('play', 'Play or stop', ['Space'], 'Play or stop the chart from the start (repeats unfolded)', false),
   binding('select-all', 'Pick every note of the staff', ['Mod+A'], 'Pick every note and rest of the active staff', false),
   binding('next', 'Go to the next note', ['ArrowRight'], 'Move the selection to the next note or rest in the voice (with none selected: the first)', false),
@@ -336,7 +338,7 @@ export function shortcutGroups(): readonly ShortcutGroup[] {
   return [
     {
       title: 'Anywhere in a chart',
-      rows: [rowOf('palette'), rowOf('undo'), rowOf('redo'), rowOf('play'), rowOf('note-input'), rowOf('voice-1'), rowOf('voice-2'), rowOf('voice-3'), rowOf('voice-4'), rowOf('help')],
+      rows: [rowOf('palette'), rowOf('undo'), rowOf('redo'), rowOf('play'), rowOf('note-input'), rowOf('chord-entry'), rowOf('voice-1'), rowOf('voice-2'), rowOf('voice-3'), rowOf('voice-4'), rowOf('help')],
     },
     {
       title: 'Selecting and editing',
