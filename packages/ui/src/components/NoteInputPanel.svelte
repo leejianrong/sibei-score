@@ -45,9 +45,9 @@
     <span class="mode">Note input</span>
     <span class="where" data-testid="note-input-caret">{atEnd ? 'end of the chart' : where}</span>
     {#if laneText !== null}<span class="lane">{laneText}</span>{/if}
-    <button type="button" class="done" aria-label="Leave note input" onclick={(event) => press(event, { type: 'exit' })}>
-      Done <kbd>Esc</kbd>
-    </button>
+    {#if pendingAlter !== null}<span class="lane" title="Applies to the next note">next: {ACCIDENTAL_LABEL[String(pendingAlter)] ?? ''}</span>{/if}
+    <button title="Esc" type="button" class="done" aria-label="Leave note input" onclick={(event) => press(event, { type: 'exit' })}>
+      Done</button>
   </div>
 
   <div class="pads">
@@ -59,41 +59,38 @@
           class:on={value === entry.value}
           aria-pressed={value === entry.value}
           aria-label="{entry.label} note"
+          title="Key {entry.key}"
           onclick={(event) => press(event, { type: 'duration', value: entry.value })}
-        >
-          <kbd>{entry.key}</kbd><span>{entry.label}</span>
+        ><span>{entry.label}</span>
         </button>
       {/each}
-      <button type="button" class="key" class:on={dots > 0} aria-pressed={dots > 0} aria-label="Dotted" onclick={(event) => press(event, { type: 'dot' })}>
-        <kbd>.</kbd><span>Dot</span>
+      <button title="." type="button" class="key" class:on={dots > 0} aria-pressed={dots > 0} aria-label="Dotted" onclick={(event) => press(event, { type: 'dot' })}><span>Dot</span>
       </button>
     </div>
 
     <div class="pad" role="group" aria-label="Letter names">
       {#each LETTERS as step (step)}
-        <button type="button" class="key letter" aria-label="Enter {step}" onclick={(event) => press(event, { type: 'pitch', step, add: false })}>
-          <kbd>{step.toLowerCase()}</kbd><span>{step}</span>
+        <button type="button" class="key letter" aria-label="Enter {step}" onclick={(event) => press(event, { type: 'pitch', step, add: false })}><span>{step}</span>
         </button>
       {/each}
-      <button type="button" class="key" aria-label="Rest" onclick={(event) => press(event, { type: 'rest' })}><kbd>r</kbd><span>Rest</span></button>
+      <button title="r" type="button" class="key" aria-label="Rest" onclick={(event) => press(event, { type: 'rest' })}><span>Rest</span></button>
     </div>
 
     <div class="pad" role="group" aria-label="Edit the last note">
-      <button type="button" class="key" aria-label="Raise by a semitone" onclick={(event) => press(event, { type: 'accidental', delta: 1 })}><kbd>+</kbd><span>♯</span></button>
-      <button type="button" class="key" aria-label="Lower by a semitone" onclick={(event) => press(event, { type: 'accidental', delta: -1 })}><kbd>-</kbd><span>♭</span></button>
-      <button type="button" class="key" aria-label="Natural" onclick={(event) => press(event, { type: 'accidental', delta: 0 })}><kbd>0</kbd><span>♮</span></button>
-      <button type="button" class="key" class:on={tieNext} aria-pressed={tieNext} aria-label="Tie to the next note" onclick={(event) => press(event, { type: 'tie' })}><kbd>t</kbd><span>Tie</span></button>
-      <button type="button" class="key" aria-label="Move the last note up a step" onclick={(event) => press(event, { type: 'shift', steps: 1 })}><kbd>↑</kbd><span>Up</span></button>
-      <button type="button" class="key" aria-label="Move the last note down a step" onclick={(event) => press(event, { type: 'shift', steps: -1 })}><kbd>↓</kbd><span>Down</span></button>
+      <button title="+" type="button" class="key" aria-label="Raise by a semitone" onclick={(event) => press(event, { type: 'accidental', delta: 1 })}><span>♯</span></button>
+      <button title="-" type="button" class="key" aria-label="Lower by a semitone" onclick={(event) => press(event, { type: 'accidental', delta: -1 })}><span>♭</span></button>
+      <button title="0" type="button" class="key" aria-label="Natural" onclick={(event) => press(event, { type: 'accidental', delta: 0 })}><span>♮</span></button>
+      <button title="t" type="button" class="key" class:on={tieNext} aria-pressed={tieNext} aria-label="Tie to the next note" onclick={(event) => press(event, { type: 'tie' })}><span>Tie</span></button>
+      <button title="↑" type="button" class="key" aria-label="Move the last note up a step" onclick={(event) => press(event, { type: 'shift', steps: 1 })}><span>Up</span></button>
+      <button title="↓" type="button" class="key" aria-label="Move the last note down a step" onclick={(event) => press(event, { type: 'shift', steps: -1 })}><span>Down</span></button>
     </div>
 
     <div class="pad" role="group" aria-label="Caret">
-      <button type="button" class="key" aria-label="Caret back" onclick={(event) => press(event, { type: 'move', direction: -1 })}><kbd>←</kbd><span>Back</span></button>
-      <button type="button" class="key" aria-label="Caret forward" onclick={(event) => press(event, { type: 'move', direction: 1 })}><kbd>→</kbd><span>Forward</span></button>
-      <button type="button" class="key" aria-label={atEnd ? 'Add a bar here' : 'Skip a beat'} onclick={(event) => press(event, { type: 'advance' })}>
-        <kbd>Enter</kbd><span>{atEnd ? 'Add bar' : 'Skip'}</span>
+      <button title="←" type="button" class="key" aria-label="Caret back" onclick={(event) => press(event, { type: 'move', direction: -1 })}><span>Back</span></button>
+      <button title="→" type="button" class="key" aria-label="Caret forward" onclick={(event) => press(event, { type: 'move', direction: 1 })}><span>Forward</span></button>
+      <button title="Enter" type="button" class="key" aria-label={atEnd ? 'Add a bar here' : 'Skip a beat'} onclick={(event) => press(event, { type: 'advance' })}><span>{atEnd ? 'Add bar' : 'Skip'}</span>
       </button>
-      <button type="button" class="key" aria-label="Delete the previous note" onclick={(event) => press(event, { type: 'back' })}><kbd>⌫</kbd><span>Delete</span></button>
+      <button title="⌫" type="button" class="key" aria-label="Delete the previous note" onclick={(event) => press(event, { type: 'back' })}><span>Delete</span></button>
     </div>
 
     {#if voices.length > 1}
@@ -105,20 +102,15 @@
             class:on={voice === number}
             aria-pressed={voice === number}
             aria-label="Caret voice {number}"
+            title="Ctrl+Alt+{number}"
             onclick={(event) => press(event, { type: 'voice', voice: number })}
-          >
-            <kbd>Ctrl+Alt+{number}</kbd><span>Voice {number}</span>
+          ><span>Voice {number}</span>
           </button>
         {/each}
       </div>
     {/if}
   </div>
 
-  <p class="hint">
-    <kbd>⇧</kbd>+letter adds a pitch to the chord · <kbd>↑</kbd><kbd>↓</kbd> move the last note a step, with <kbd>Ctrl</kbd> an octave ·
-    <kbd>+</kbd><kbd>-</kbd> change its accidental (before a note: the next one){pendingAlter === null ? '' : ` · next note: ${ACCIDENTAL_LABEL[String(pendingAlter)] ?? ''}`}
-    · <kbd>?</kbd> all shortcuts
-  </p>
   {#if error !== null}<p class="problem" role="alert">{error}</p>
   {:else if message !== null}<p class="message" role="status">{message}</p>
   {/if}
@@ -132,23 +124,26 @@
     z-index: 5;
     width: 100%;
     box-sizing: border-box;
-    margin-bottom: 18px;
-    padding: 10px 14px 10px;
+    margin-bottom: 12px;
+    padding: 6px 12px;
     background: var(--panel);
     border: 1px solid var(--accent);
-    border-radius: 8px;
+    border-radius: 6px;
     box-shadow: var(--sheet-shadow);
     display: flex;
-    flex-direction: column;
-    gap: 8px;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 16px;
     letter-spacing: normal;
     color: var(--ink);
   }
   .head {
     display: flex;
     align-items: baseline;
-    gap: 12px;
+    gap: 10px;
     font-size: 12px;
+    flex: none;
   }
   .mode {
     font-weight: 600;
@@ -162,12 +157,14 @@
     color: var(--ink-faint);
   }
   .done {
+    order: 2;
     margin-left: auto;
   }
   .pads {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px 18px;
+    flex: 1;
+    gap: 6px 14px;
   }
   .pad {
     display: flex;
@@ -178,11 +175,12 @@
     font: inherit;
     font-size: 12px;
     display: inline-flex;
-    flex-direction: column;
+    flex-direction: row;
     align-items: center;
-    gap: 1px;
-    min-width: 40px;
-    padding: 3px 6px;
+    justify-content: center;
+    min-width: 30px;
+    min-height: 28px;
+    padding: 2px 8px;
     border-radius: 6px;
     border: 1px solid var(--rule);
     background: transparent;
@@ -207,26 +205,13 @@
   .key.letter span {
     font-weight: 600;
   }
-  kbd {
-    font: inherit;
-    font-size: 12px;
-    color: var(--ink-faint);
-    border: 1px solid var(--rule);
-    border-radius: 3px;
-    padding: 0 4px;
-    line-height: 14px;
-    background: var(--panel-2);
-  }
-  .hint,
   .message,
   .problem {
+    flex-basis: 100%;
     margin: 0;
     font-size: 12px;
     line-height: 1.6;
     color: var(--ink-faint);
-  }
-  .hint kbd {
-    margin: 0 1px;
   }
   .message {
     color: var(--ink-soft);
