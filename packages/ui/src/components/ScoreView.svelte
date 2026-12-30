@@ -118,7 +118,7 @@
   const DEFAULT_PAPER: Paper = 'a4';
 
   /** 60% to 200%, in steps of 20. A document viewer's range, not a design tool's. */
-  const ZOOM_MIN = 60;
+  const ZOOM_MIN = 30; // a phone's fit goes this low (SIB2-340)
   const ZOOM_MAX = 200;
   const ZOOM_STEP = 20;
   /** The sheet's width at 100%. */
@@ -152,6 +152,24 @@
   let stageWidth = $state(0);
   let railHidden = $state(false);
   let exportMenu = $state<HTMLDetailsElement | null>(null);
+  // The Export menu closes on Escape and on a press outside it, like any menu (SIB2-340).
+  $effect(() => {
+    const menu = exportMenu;
+    if (menu === null) return;
+    const close = (event: Event): void => {
+      if (!menu.open) return;
+      if (event instanceof KeyboardEvent ? event.key === 'Escape' : !menu.contains(event.target as Node)) {
+        menu.open = false;
+        if (event instanceof KeyboardEvent) menu.querySelector('summary')?.focus();
+      }
+    };
+    window.addEventListener('keydown', close);
+    window.addEventListener('pointerdown', close);
+    return () => {
+      window.removeEventListener('keydown', close);
+      window.removeEventListener('pointerdown', close);
+    };
+  });
   const STAGE_PAD = 68;
   const SHEET_GUTTER = 44;
   const fitZoom = $derived(
@@ -2180,6 +2198,16 @@
               >
                 + Bar
               </button>
+              <button
+                type="button"
+                class="add-bar"
+                aria-label="Remove the last bar"
+                title="Remove the last bar (only an empty one)"
+                disabled={saving || (score?.bars.length ?? 0) < 2}
+                onclick={() => void runOps([{ type: 'bar.rm', target: `bar${score?.bars.length ?? 1}` }])}
+              >
+                − Bar
+              </button>
             {/if}
           </div>
         {/if}
@@ -3498,6 +3526,17 @@
   }
 
   @media (max-width: 900px) {
+    /* The Export panel hangs under its button, which is mid-bar here: a bottom sheet instead, so none of it leaves the screen (SIB2-340). */
+    .export-menu {
+      position: static;
+    }
+    .export-panel {
+      position: fixed;
+      inset: auto 8px 8px 8px;
+      top: auto;
+      width: auto;
+      z-index: 40;
+    }
     .rail-hide {
       display: none;
     }
