@@ -1611,6 +1611,9 @@
    * the only way out of it (ADR-0003).
    */
   async function handleSave(edits: NoteEdits | RestEdits): Promise<void> {
+    // Each control saves as it changes (SIB2-329), so a second change can arrive while the first is in flight: wait for it,
+    // so the write carries the version the re-read produced and never raises a false conflict.
+    for (let waited = 0; saving && waited < 10_000; waited += 20) await new Promise((resolve) => setTimeout(resolve, 20));
     if (score === null || located === null || selectedId === null) return;
     // A rest is replaced by position, so the address names the staff and voice the rest sits in.
     const here = qualifierOf(score, { staff: located.staffIndex + 1, voice: located.voice });
@@ -1631,7 +1634,8 @@
               : []),
           ];
 
-    await runOps(operations);
+    // A note keeps its id through `note.set`, so it stays selected for the next change. A rest is replaced, which gives it a new id.
+    if (await runOps(operations, located.item.kind === 'note') && located.item.kind === 'note') announce('Change saved');
   }
 
   /** Add a pitch to the selected chord (SIB2-243): `note.add` onto the chord's own onset with its duration. */

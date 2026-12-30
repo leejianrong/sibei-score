@@ -85,7 +85,8 @@ describe('rail declutter (SIB2-319)', () => {
       expect(noteText).not.toContain('Applies at once');
       expect(noteText).not.toContain('Shift-click a second note');
 
-      // The Slur field names its (i); opening it gives the sentence.
+      // The Slur field sits behind More (SIB2-329) and names its (i); opening it gives the sentence.
+      await pane.locator('details.insp-more > summary').click();
       await pane.locator('.field-head', { hasText: 'Slur' }).locator('.tip-btn').click();
       await expect.poll(() => page.locator('.tip-card:popover-open').textContent()).toContain('Shift-click a second note');
       await page.keyboard.press('Escape');

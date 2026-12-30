@@ -67,7 +67,7 @@ describe('the sheet and assistive technology (SIB2-269)', () => {
       // A rail control that vanishes with the selection hands focus back to the sheet.
       await sheet.focus();
       await page.keyboard.press('ArrowRight');
-      await page.getByRole('button', { name: 'Deselect' }).first().focus();
+      await page.getByRole('button', { name: 'Done' }).first().focus();
       await page.keyboard.press('Enter');
       await expect.poll(() => page.evaluate(() => document.activeElement?.classList.contains('sheet'))).toBe(true);
 
