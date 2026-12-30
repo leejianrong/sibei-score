@@ -1231,6 +1231,25 @@
     if (first !== null) selectItem(first);
   }
 
+  /** `B`: the bar of the selected note, else the first bar of the active staff; again, the next bar. The keyboard's way to a bar's structure (SIB2-336). */
+  function selectBarFromKeyboard(): void {
+    if (score === null || !editable) return;
+    const staffIndex = barSel?.staffIndex ?? (located?.staffIndex ?? activeLane.staff - 1);
+    const wanted = barSel !== null ? barSel.barNumber + 1 : (located?.barNumber ?? 1);
+    for (const barNumber of [wanted, 1]) {
+      for (const [pageIndex, page] of pages.entries()) {
+        if (barBoxFor(pageBarBoxes(page.layout), barNumber, staffIndex) === null) continue;
+        extraIds = [];
+        selectedId = null;
+        chordSel = null;
+        barSel = { pageIndex, barNumber, staffIndex };
+        laneChoice = { staff: staffIndex + 1, voice: laneChoice.voice };
+        announce(`Bar ${barNumber} selected`);
+        return;
+      }
+    }
+  }
+
   function selectAllInStaff(): void {
     if (score === null || !editable) return;
     deselect();
@@ -1837,6 +1856,10 @@
         event?.preventDefault();
         if (chordMode) stopChordEntry();
         else startChordEntry();
+        return;
+      case 'select-bar':
+        event?.preventDefault();
+        selectBarFromKeyboard();
         return;
       case 'select-all':
         event?.preventDefault();

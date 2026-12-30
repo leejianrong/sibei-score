@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest';
  * its own action (and nothing else's), every binding is listed, and every note-input row describes a key the mode takes.
  */
 
-const ACTIONS: ChartAction[] = ['undo', 'redo', 'help', 'palette', 'select-all', 'deselect', 'delete', 'next', 'prev', 'next-bar', 'prev-bar', 'up', 'down', 'voice-1', 'voice-2', 'voice-3', 'voice-4', 'note-input', 'chord-entry', 'play'];
+const ACTIONS: ChartAction[] = ['undo', 'redo', 'help', 'palette', 'select-all', 'deselect', 'delete', 'next', 'prev', 'next-bar', 'prev-bar', 'up', 'down', 'voice-1', 'voice-2', 'voice-3', 'voice-4', 'note-input', 'chord-entry', 'select-bar', 'play'];
 
 describe('the keymap', () => {
   it('has exactly one binding per action', () => {
