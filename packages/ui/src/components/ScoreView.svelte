@@ -2163,13 +2163,15 @@
 
       {#if (review !== null && review.anythingFlagged) || (review !== null && review.showNoSectionsAdvisory)}
         <div class="group">
-          <h3>Review</h3>
+          <!-- A drafted import is something to review, so it keeps its heading and its alarm. A chart someone is typing is
+               allowed to have a short bar for a while (a pickup, a bar half done): that gets a quiet line (SIB2-334). -->
+          {#if hasSource}<h3>Review</h3>{/if}
           {#if review !== null && review.anythingFlagged}
             <!-- The wording is the model's, not this component's: `reviewSummary` is what the text
                  projection prints too, so the two surfaces cannot describe a chart in two vocabularies.
                  `anythingFlagged` is the model's single answer (KAN-597). Nothing flagged says nothing. -->
-            <div class="review-flag">
-              <span class="bang">!</span>{review.meterNote ?? NEEDS_REVIEW}
+            <div class="review-flag" class:quiet={!hasSource}>
+              <span class="bang">{hasSource ? '!' : '·'}</span>{review.meterNote ?? NEEDS_REVIEW}
               {#if review.invalidBars.length > 0}
                 <span class="bars">{formatBarRanges(review.invalidBars)}</span>
               {/if}
@@ -2967,6 +2969,16 @@
     padding: 9px 11px;
     font-size: 12px;
     line-height: 1.55;
+  }
+  .review-flag.quiet {
+    background: none;
+    border-left: 0;
+    padding: 0;
+    color: var(--ink-soft);
+  }
+  .review-flag.quiet .bang {
+    color: var(--ink-faint);
+    font-weight: 400;
   }
   .review-flag .bang {
     color: var(--flag);
