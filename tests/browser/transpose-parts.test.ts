@@ -110,8 +110,8 @@ describe('the V6 browser controls, over a live stack (V6e)', () => {
 
       await clickNote(page, target.cx, target.cy);
       await page.getByLabel('Pitch').waitFor({ timeout: 5_000 });
+      // The pin writes as it changes (SIB2-329): there is no Save to press.
       await page.getByRole('checkbox', { name: /Pin spelling/ }).check();
-      await page.getByRole('button', { name: 'Save' }).click();
 
       await expect.poll(() => railVersion(page)).toBe('v4');
 

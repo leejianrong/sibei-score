@@ -75,6 +75,7 @@ describe('moving notes between staves in the browser', () => {
     try {
       expect(written(id, 1)).toEqual(['C3', 'E5']);
       await click(page, laneNoteTarget(score, 0, 1, 'note'));
+      await page.locator('details.insp-more > summary').click(); // the staff move sits behind More (SIB2-329)
       await page.getByRole('button', { name: 'Move to other staff', exact: true }).click();
       await expect.poll(() => written(id, 2), { timeout: 20_000 }).toEqual(['E5']);
       expect(written(id, 1)).toEqual(['C3']);

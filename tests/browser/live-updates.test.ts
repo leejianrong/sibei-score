@@ -75,7 +75,7 @@ describe('the browser and the CLI over a live stack', () => {
 
       await selectNote(page, target);
       await page.getByLabel('Pitch').fill('A5');
-      await page.getByRole('button', { name: 'Save' }).click();
+      await page.getByLabel('Pitch').press('Enter'); // writes on Enter or blur (SIB2-329)
 
       // The browser re-reads after a successful write (V4c), so its own version moves.
       await expect.poll(() => railVersion(page)).toBe('v3');
@@ -123,7 +123,7 @@ describe('the browser and the CLI over a live stack', () => {
       // Edit in tab A, through the browser's own write path.
       await selectNote(tabA, target);
       await tabA.getByLabel('Pitch').fill('F5');
-      await tabA.getByRole('button', { name: 'Save' }).click();
+      await tabA.getByLabel('Pitch').press('Enter');
 
       // Tab A moves because it saved; tab B moves because the stream told it to.
       await expect.poll(() => railVersion(tabA)).toBe('v3');
