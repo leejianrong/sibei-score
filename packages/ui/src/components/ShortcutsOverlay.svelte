@@ -137,9 +137,9 @@
   }
   h3 {
     margin: 16px 0 6px;
-    font-size: 11px;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    font-size: 12px;
+    letter-spacing: 0.01em;
+    text-transform: none;
     color: var(--ink-faint);
   }
   .note {
@@ -164,7 +164,7 @@
   }
   kbd {
     font: inherit;
-    font-size: 11px;
+    font-size: 12px;
     border: 1px solid var(--rule);
     border-radius: 3px;
     padding: 0 5px;
@@ -181,7 +181,7 @@
   }
   .change {
     font: inherit;
-    font-size: 11px;
+    font-size: 12px;
     margin-left: 6px;
     padding: 0 6px;
     border: 1px solid var(--rule);

@@ -53,7 +53,7 @@
     padding: 5px 13px 6px;
     cursor: pointer;
     font-size: 11.5px;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.01em;
     color: var(--ink-soft);
   }
   .seg.fill button {

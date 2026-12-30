@@ -176,12 +176,12 @@
     flex: 1;
   }
   .group {
-    font-size: 11px;
+    font-size: 12px;
     color: var(--ink-faint);
   }
   kbd {
     font: inherit;
-    font-size: 11px;
+    font-size: 12px;
     border: 1px solid var(--rule);
     border-radius: 3px;
     padding: 0 5px;

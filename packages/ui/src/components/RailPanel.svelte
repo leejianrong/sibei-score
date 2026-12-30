@@ -79,9 +79,9 @@
     display: inline-flex;
   }
   h3 {
-    font-size: 10.5px;
-    letter-spacing: 0.15em;
-    text-transform: uppercase;
+    font-size: 12px;
+    letter-spacing: 0.01em;
+    text-transform: none;
     color: var(--ink-faint);
     margin: 0;
     font-weight: 600;

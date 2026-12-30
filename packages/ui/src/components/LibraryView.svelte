@@ -573,19 +573,19 @@
   }
 
   .lib-title {
-    font-family: var(--mono);
+    font-family: var(--ui);
     font-size: 12px;
-    letter-spacing: 0.15em;
-    text-transform: uppercase;
+    letter-spacing: 0.01em;
+    text-transform: none;
     color: var(--ink-soft);
     margin: 0;
     font-weight: 600;
   }
 
   .lib-count {
-    font-size: 11px;
+    font-size: 12px;
     color: var(--ink-faint);
-    letter-spacing: 0.05em;
+    letter-spacing: 0.01em;
     font-variant-numeric: tabular-nums;
   }
 
@@ -615,10 +615,10 @@
     background: var(--panel-2);
     border: 1px solid var(--rule);
     border-radius: 3px;
-    font-family: var(--mono);
-    font-size: 10.5px;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    font-family: var(--ui);
+    font-size: 12px;
+    letter-spacing: 0.01em;
+    text-transform: none;
     color: var(--ink-soft);
     padding: 6px 12px;
     cursor: pointer;
@@ -629,8 +629,8 @@
     background: var(--panel-2);
     border: 1px solid var(--rule);
     border-radius: 3px;
-    font-family: var(--mono);
-    font-size: 10.5px;
+    font-family: var(--ui);
+    font-size: 12px;
     color: var(--ink-soft);
     padding: 6px 8px;
   }
@@ -667,10 +667,10 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    font-family: var(--mono);
-    font-size: 10.5px;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    font-family: var(--ui);
+    font-size: 12px;
+    letter-spacing: 0.01em;
+    text-transform: none;
     color: var(--ink-soft);
   }
   .new-chart {
@@ -688,10 +688,10 @@
     display: flex;
     flex-direction: column;
     gap: 4px;
-    font-family: var(--mono);
-    font-size: 10px;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    font-family: var(--ui);
+    font-size: 12px;
+    letter-spacing: 0.01em;
+    text-transform: none;
     color: var(--ink-soft);
   }
   .nc-field input,
@@ -817,10 +817,10 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    font-family: var(--mono);
-    font-size: 10px;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    font-family: var(--ui);
+    font-size: 12px;
+    letter-spacing: 0.01em;
+    text-transform: none;
     color: var(--ink-faint);
   }
   .sort select {
@@ -839,9 +839,9 @@
     background: none;
     border: 0;
     cursor: pointer;
-    font-size: 11px;
-    letter-spacing: 0.09em;
-    text-transform: uppercase;
+    font-size: 12px;
+    letter-spacing: 0.01em;
+    text-transform: none;
     color: var(--ink-faint);
     padding: 2px 4px;
   }
@@ -932,8 +932,8 @@
     color: var(--ink-soft);
   }
   .row-id {
-    font-family: var(--mono);
-    font-size: 10.5px;
+    font-family: var(--ui);
+    font-size: 12px;
     color: var(--ink-faint);
     letter-spacing: 0.02em;
   }
@@ -950,7 +950,7 @@
   }
 
   .key-chip {
-    font-family: var(--mono);
+    font-family: var(--ui);
     font-size: 12px;
     font-weight: 600;
     letter-spacing: 0.02em;
@@ -985,10 +985,10 @@
     background: none;
     border: 1px solid transparent;
     border-radius: 3px;
-    font-family: var(--mono);
-    font-size: 10.5px;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    font-family: var(--ui);
+    font-size: 12px;
+    letter-spacing: 0.01em;
+    text-transform: none;
     color: var(--ink-faint);
     padding: 5px 9px;
     cursor: pointer;
@@ -1032,8 +1032,8 @@
     align-items: center;
     gap: 10px;
     justify-self: end;
-    font-family: var(--mono);
-    font-size: 11px;
+    font-family: var(--ui);
+    font-size: 12px;
   }
   .confirm .warn {
     font-family: var(--serif);
@@ -1042,10 +1042,10 @@
     color: var(--ink-faint);
   }
   .confirm button {
-    font-family: var(--mono);
-    font-size: 10.5px;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    font-family: var(--ui);
+    font-size: 12px;
+    letter-spacing: 0.01em;
+    text-transform: none;
     border-radius: 3px;
     padding: 5px 11px;
     cursor: pointer;
@@ -1082,10 +1082,10 @@
     }
   }
   .fresh-tag {
-    font-family: var(--mono);
+    font-family: var(--ui);
     font-size: 9.5px;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
+    letter-spacing: 0.01em;
+    text-transform: none;
     color: var(--accent);
     border: 1px solid var(--accent);
     border-radius: 2px;

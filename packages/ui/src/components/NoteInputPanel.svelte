@@ -176,7 +176,7 @@
   .key,
   .done {
     font: inherit;
-    font-size: 11px;
+    font-size: 12px;
     display: inline-flex;
     flex-direction: column;
     align-items: center;
@@ -209,7 +209,7 @@
   }
   kbd {
     font: inherit;
-    font-size: 10px;
+    font-size: 12px;
     color: var(--ink-faint);
     border: 1px solid var(--rule);
     border-radius: 3px;
@@ -221,7 +221,7 @@
   .message,
   .problem {
     margin: 0;
-    font-size: 11px;
+    font-size: 12px;
     line-height: 1.6;
     color: var(--ink-faint);
   }
