@@ -36,8 +36,8 @@
 
 <style>
   .tip-btn {
-    inline-size: 18px;
-    block-size: 18px;
+    inline-size: 24px;
+    block-size: 24px;
     flex: none;
     padding: 0;
     border: 1px solid var(--rule);
