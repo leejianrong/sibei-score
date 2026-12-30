@@ -119,6 +119,18 @@
   }
 </script>
 
+<!-- First stop for the keyboard on a chart: the sheet itself, not the twenty controls before it (SIB2-344). -->
+<a
+  class="skip-link"
+  href="#main"
+  onclick={(event) => {
+    const sheet = document.querySelector<HTMLElement>('.sheet');
+    if (sheet === null) return;
+    event.preventDefault();
+    sheet.focus();
+  }}>Skip to the chart</a
+>
+
 <TopBar {route} {title} {reachable} onLibrary={() => (window.location.hash = hashOf(LIBRARY))}>
   {#snippet account()}
     {#if session.phase === 'signed-in'}
@@ -168,6 +180,21 @@
 {/if}
 
 <style>
+  .skip-link {
+    position: absolute;
+    left: 8px;
+    top: -48px;
+    z-index: 100;
+    padding: 8px 12px;
+    background: var(--panel);
+    color: var(--ink);
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+    font-size: 13px;
+  }
+  .skip-link:focus {
+    top: 8px;
+  }
   .local {
     display: grid;
     justify-items: start;
