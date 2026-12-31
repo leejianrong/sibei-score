@@ -61,12 +61,13 @@ machine (see [Offline by design](#offline-by-design) below). One command:
 
 ```sh
 make up                    # builds the image and runs the app (Ctrl-C stops it)
+make up-import             # the same, plus the OMR worker, so photo import works
 ```
 
 Open **<http://127.0.0.1:8080>** — the browser UI and the `/v1/` API on one origin, published to
 **loopback only** so nothing on your LAN can reach it (ADR-0029). Charts and cached exports live in a
-named volume and survive restarts. Run **`make`** on its own to list every command. (The first `make up`
-also builds the OMR import worker, so it takes a few minutes; later runs are instant.)
+named volume and survive restarts. Run **`make`** on its own to list every command. (`make up` runs the app alone and
+starts in about a minute; `make up-import` also builds the OMR import worker, which takes a few minutes the first time.)
 
 The library starts empty, so seed a chart to look at — in a second terminal, once `make up` is running:
 

@@ -1,6 +1,6 @@
 # sibei-score — one place for every command.
 #
-# Bare `make` prints this help. To try the app, run `make up` — it builds and starts the app in
+# Bare `make` prints this help. To try the app, run `make up` — it builds and starts the app (not the OMR worker; `make up-import` adds it) in
 # Docker. If you've enabled the optional Traefik proxy (see compose.override.yaml.example) it is
 # served at http://sibei-score.localhost/ with no host port to collide; otherwise on 127.0.0.1:8080.
 
@@ -16,7 +16,7 @@ COMPOSE ?= $(shell command -v docker >/dev/null 2>&1 && echo "docker compose" ||
 SBSCORE_PORT ?= 8080
 DC_CLI := $(COMPOSE) exec -T -e SBSCORE_URL=http://127.0.0.1:8080 sbscore pnpm -s sbscore
 
-.PHONY: help up down logs sample cli install check test test-fast typecheck proof render demo eval hooks clean omr-viz-setup omr-viz label-studio-setup label-studio
+.PHONY: help up up-import down logs sample cli install check test test-fast typecheck proof render demo eval hooks clean omr-viz-setup omr-viz label-studio-setup label-studio
 
 # Where the indah dev checkout lives (EPIC-228) — override if yours is elsewhere:
 #   make omr-viz INDAH_PATH=/path/to/indah-python-ui
@@ -30,7 +30,14 @@ help: ## List available commands
 
 # --- Run the app (Docker; Traefik auto-detects it) ---
 
-up: ## Try it out: build & run the app (Docker or Podman) on a free port (Ctrl-C stops it)
+up: ## Try it out: build & run just the app (Docker or Podman) on a free port (Ctrl-C stops it)
+	@SERVICES=sbscore $(MAKE) --no-print-directory run-stack
+
+up-import: ## Like `up`, plus the OMR worker, so photo import works (slower: builds the worker)
+	@COMPOSE_PROFILES=import SBSCORE_WORKER_URL=http://worker:8000 $(MAKE) --no-print-directory run-stack
+
+.PHONY: run-stack
+run-stack:
 	@port=$(SBSCORE_PORT); busy() { (exec 3<>/dev/tcp/127.0.0.1/$$1) 2>/dev/null; }; \
 	if busy $$port; then \
 	  if [ "$(origin SBSCORE_PORT)" != "file" ]; then echo "port $$port is in use" >&2; exit 1; fi; \
@@ -38,10 +45,10 @@ up: ## Try it out: build & run the app (Docker or Podman) on a free port (Ctrl-C
 	fi; \
 	echo "sibei-score: http://127.0.0.1:$$port/  (Ctrl-C stops it)"; \
 	trap '$(COMPOSE) down >/dev/null 2>&1; exit 0' INT TERM; \
-	SBSCORE_PORT=$$port $(COMPOSE) up --build & wait $$!
+	SBSCORE_PORT=$$port $(COMPOSE) up --build $$SERVICES & wait $$!
 
 down: ## Stop and remove the Docker stack
-	$(COMPOSE) down
+	COMPOSE_PROFILES=import $(COMPOSE) down
 
 logs: ## Follow the running stack's logs
 	$(COMPOSE) logs -f
