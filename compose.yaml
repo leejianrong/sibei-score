@@ -23,13 +23,9 @@ services:
     # The API calls the worker at its service name on the compose network (Q44). SBSCORE_WORKER_URL
     # is what turns import on; without it the API runs fine and import is a 503 (Q80), which is the
     # api-only V8h deployment unchanged.
+    # Empty (the default) is "no worker": photo import is off and the app runs on its own. `make up-import` sets it.
     environment:
-      SBSCORE_WORKER_URL: http://worker:8000
-    # Ordering only, not a health gate: the API is fully functional before the worker is ready (Q80),
-    # and a submit that arrives early fails-and-retries cleanly rather than blocking startup. Making
-    # the API wait on the worker's health would contradict the invariant that it works without it.
-    depends_on:
-      - worker
+      SBSCORE_WORKER_URL: ${SBSCORE_WORKER_URL:-}
     restart: unless-stopped
     # The API makes no outbound network connections except to the worker on this private network. The
     # published loopback port above is its only ingress; there is no egress it needs.
@@ -50,6 +46,9 @@ services:
   # the honest mechanism here is a V10 finding against the plan's wording — recorded in
   # docs/hosting.md and the ADR-0025 note rather than worked around silently.
   worker:
+    # Opt-in: only `make up-import` (COMPOSE_PROFILES=import) starts it. The app is fully functional without it (Q80),
+    # and building it pulls the OCR and OMR models, which a try-out of the editor does not need.
+    profiles: ['import']
     build:
       context: ./worker
       dockerfile: Dockerfile
